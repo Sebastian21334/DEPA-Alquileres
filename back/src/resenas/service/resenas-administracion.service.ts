@@ -76,10 +76,6 @@ export class ResenasAdministracionService {
     return this.aplicarModeracion(idResena, idAdministrador, dto.aceptada ? 'aceptarDenuncia' : 'rechazarDenuncia', motivo);
   }
 
-  quitarDenuncia(idResena: number, idAdministrador: number): Promise<ResenaAdministracionDto> {
-    return this.aplicarModeracion(idResena, idAdministrador, 'rechazarDenuncia', 'Denuncia desestimada por administración.');
-  }
-
   async listarAdministracion(dto: ListarResenasAdministracionDto): Promise<PaginaResenasAdministracionDto> {
     const texto = dto.q?.trim() ?? '';
     let idResena: number | undefined;

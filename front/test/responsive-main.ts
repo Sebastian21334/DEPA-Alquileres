@@ -88,6 +88,16 @@ const catalogos = {
     { id: 2, nombre: 'USD' },
   ],
 };
+const ubicaciones: Record<'provincias' | 'ciudades', { id: number; nombre: string; provincia?: { id: number } }[]> = {
+  provincias: [
+    { id: 1, nombre: 'Córdoba' },
+    { id: 2, nombre: 'Buenos Aires' },
+  ],
+  ciudades: [
+    { id: 1, nombre: 'Villa María', provincia: { id: 1 } },
+    { id: 2, nombre: 'La Plata', provincia: { id: 2 } },
+  ],
+};
 const tarjetasConImportesGrandes = params.get('tarjetas') === 'importes';
 const publicaciones = Array.from({ length: 4 }, (_, i) => ({
   id: i + 1,
@@ -259,6 +269,24 @@ const interceptor: HttpInterceptorFn = (req) => {
         else items.push(item);
         body = item;
       }
+    } else if (/^\/ubicacion\/(provincias|ciudades)(\/\d+)?$/.test(p)) {
+      // Ubicaciones en memoria; como en la API, una provincia con ciudades no se elimina.
+      const [, , nivel, idTexto] = p.split('/') as [string, string, 'provincias' | 'ciudades', string?];
+      const items = ubicaciones[nivel];
+      const id = Number(idTexto);
+      if (req.method === 'DELETE') {
+        if (nivel === 'provincias' && ubicaciones.ciudades.some((ciudad) => ciudad.provincia?.id === id))
+          return throwError(() => new ApiError(409, 'No se puede eliminar: la provincia está en uso'));
+        items.splice(items.findIndex((item) => item.id === id), 1);
+        body = null;
+      } else {
+        const { nombre, idProvincia } = req.body as { nombre: string; idProvincia?: number };
+        const item = items.find((actual) => actual.id === id)
+          ?? { id: Math.max(0, ...items.map((actual) => actual.id)) + 1, nombre, ...(idProvincia ? { provincia: { id: idProvincia } } : {}) };
+        if (!items.includes(item)) items.push(item);
+        item.nombre = nombre;
+        body = { ...item };
+      }
     } else if (/^\/usuarios\/administracion\/\d+\/administrador$/.test(p) && req.method === 'PATCH') {
       const usuario = usuariosAdmin.find(usuario => usuario.id === Number(p.split('/')[3]))!;
       usuario.rol = { id: 1, nombre: 'Administrador' };
@@ -350,12 +378,9 @@ const interceptor: HttpInterceptorFn = (req) => {
     ];
   else if (p.startsWith('/catalogos/')) body = (catalogos[p.split('/').pop() as keyof typeof catalogos] || []).map(item => ({ ...item }));
   else if (/^\/ubicacion\/provincias\/\d+\/ciudades$/.test(p))
-    body = [{ id: 1, nombre: 'Villa María' }];
+    body = ubicaciones.ciudades.filter((ciudad) => ciudad.provincia?.id === Number(p.split('/')[3])).map((ciudad) => ({ ...ciudad }));
   else if (p === '/ubicacion/provincias')
-    body = [
-      { id: 1, nombre: 'Córdoba' },
-      { id: 2, nombre: 'Buenos Aires' },
-    ];
+    body = ubicaciones.provincias.map((provincia) => ({ ...provincia }));
   else if (p.startsWith('/ubicacion/ciudades')) body = [{ id: 1, nombre: 'Villa María' }];
   else if (p === '/usuarios/administracion')
     body = { ...page(usuariosAdmin), totalRegistros: usuariosAdmin.length };

@@ -4,6 +4,7 @@ import { EntityManager, Repository } from 'typeorm';
 import { Provincia } from '../entity/provincia.entity';
 import { Ciudad } from '../entity/ciudad.entity';
 import { IUbicacionRepository } from './ubicacion.repository.interface';
+import { eliminarSiNoEstaEnUso } from '../../common/persistence/valor-en-uso.error';
 
 @Injectable()
 export class UbicacionRepository implements IUbicacionRepository {
@@ -50,12 +51,12 @@ export class UbicacionRepository implements IUbicacionRepository {
     return repo.save(repo.create({ nombre, provincia }));
   }
 
-  async eliminarProvincia(id: number, transaccion: EntityManager): Promise<void> {
-    await transaccion.getRepository(Provincia).delete(id);
+  eliminarProvincia(id: number, transaccion: EntityManager): Promise<void> {
+    return eliminarSiNoEstaEnUso(() => transaccion.getRepository(Provincia).delete(id));
   }
 
-  async eliminarCiudad(id: number, transaccion: EntityManager): Promise<void> {
-    await transaccion.getRepository(Ciudad).delete(id);
+  eliminarCiudad(id: number, transaccion: EntityManager): Promise<void> {
+    return eliminarSiNoEstaEnUso(() => transaccion.getRepository(Ciudad).delete(id));
   }
 
   buscarTodasProvincias(): Promise<Provincia[]> {

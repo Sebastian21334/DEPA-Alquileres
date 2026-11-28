@@ -198,7 +198,7 @@ export class AdminService {
     return this.http.get<AdminPage<Publicacion>>(`${this.api}/publicaciones/administracion`, { params });
   }
   darDeBajaPublicacion(id: number, motivo: string) {
-    return this.http.patch<{ publicacion: Publicacion; correoEnviado: boolean | null }>(
+    return this.http.patch<{ publicacion: Publicacion }>(
       `${this.api}/publicaciones/administracion/${id}/baja`, { motivo },
     );
   }
@@ -341,5 +341,23 @@ export class AdminService {
   }
   listarCiudades(id: number) {
     return this.http.get<AdminCity[]>(`${this.api}/ubicacion/provincias/${id}/ciudades`);
+  }
+  crearProvincia(nombre: string) {
+    return this.http.post<AdminProvince>(`${this.api}/ubicacion/provincias`, { nombre });
+  }
+  modificarProvincia(id: number, nombre: string) {
+    return this.http.put<AdminProvince>(`${this.api}/ubicacion/provincias/${id}`, { nombre });
+  }
+  eliminarProvincia(id: number) {
+    return this.http.delete<void>(`${this.api}/ubicacion/provincias/${id}`);
+  }
+  crearCiudad(nombre: string, idProvincia: number) {
+    return this.http.post<AdminCity>(`${this.api}/ubicacion/ciudades`, { nombre, idProvincia });
+  }
+  modificarCiudad(id: number, nombre: string) {
+    return this.http.put<AdminCity>(`${this.api}/ubicacion/ciudades/${id}`, { nombre });
+  }
+  eliminarCiudad(id: number) {
+    return this.http.delete<void>(`${this.api}/ubicacion/ciudades/${id}`);
   }
 }

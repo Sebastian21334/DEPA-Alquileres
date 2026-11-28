@@ -17,7 +17,8 @@ import type { ModalidadRespuestaDto } from '../dto/modalidad-respuesta.dto';
 import type { Estado } from '../entity/estado.entity';
 import catalogosIniciales from '../catalogos-iniciales.json';
 import estadosIniciales from '../estados-iniciales.json';
-import { QueryFailedError, type EntityManager } from 'typeorm';
+import type { EntityManager } from 'typeorm';
+import { ValorEnUsoError } from '../../common/persistence/valor-en-uso.error';
 import { monedaPublicacion } from '../../common/utils/importes';
 
 type CodigoAmbito = keyof typeof estadosIniciales;
@@ -55,6 +56,10 @@ export class CatalogosService implements OnModuleInit {
       if (clave === 'modalidades' && !actual && datos.permite_reservas_por_fecha === undefined) {
         throw new BadRequestException('Indicá si la modalidad permite reservas por fecha');
       }
+      const cambiaReservaPorFecha = clave === 'modalidades' && actual && datos.permite_reservas_por_fecha !== undefined && datos.permite_reservas_por_fecha !== this.admiteReservaPorFecha(actual as Modalidad);
+      if (cambiaReservaPorFecha && await this.catalogosRepo.modalidadEnUso(actual.id, transaccion)) {
+        throw new ConflictException('No podés cambiar si la modalidad admite reservas por fecha porque ya tiene publicaciones. Agregá una modalidad nueva.');
+      }
       const item: Partial<ItemCatalogo> = { ...actual, nombre };
       if (datos.descripcion !== undefined) item.descripcion = datos.descripcion;
       if (clave === 'modalidades') {
@@ -73,9 +78,7 @@ export class CatalogosService implements OnModuleInit {
         await this.catalogosRepo.eliminarItem(clave, id, transaccion);
       });
     } catch (error: unknown) {
-      if (error instanceof QueryFailedError && (error.driverError as { code?: string }).code === '23503') {
-        throw new ConflictException('No se puede eliminar: el elemento está en uso. Podés editarlo.');
-      }
+      if (error instanceof ValorEnUsoError) throw new ConflictException('No se puede eliminar: el elemento está en uso. Podés editarlo.');
       throw error;
     }
   }

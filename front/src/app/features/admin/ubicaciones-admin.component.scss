@@ -4,3 +4,8 @@
 :host {
   display: block;
 }
+
+// La provincia elegida se resalta de borde a borde de la tarjeta.
+.catalog-items li.selected { margin-inline: -18px; padding-inline: 18px; background: #edf3ff; }
+.location-name { flex: 1; min-width: 0; padding: 0; overflow-wrap: anywhere; border: 0; background: transparent; color: #172d48; font: inherit; font-size: .9rem; font-weight: 700; text-align: left; cursor: pointer; }
+.location-name:hover { color: #a34b09; }

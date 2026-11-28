@@ -110,21 +110,10 @@ export class PublicacionesAdminComponent {
     this.ejecutar(
       `publication-${publication.id}`,
       this.api.darDeBajaPublicacion(publication.id, motivo),
-      ({ correoEnviado }) => {
+      () => {
         this.loadPublications(this.publicationsPage());
         this.bajaId.set(null);
-        if (correoEnviado === false) {
-          this.toast.mostrar(
-            'La publicación fue desactivada, pero no se pudo enviar el correo. Podés reenviar el aviso con «Actualizar baja / reenviar aviso».',
-            'advertencia',
-          );
-          return;
-        }
-        this.toast.mostrar(
-          correoEnviado === null ? 'Baja registrada. Se solicitó el aviso al anunciante.'
-            : 'Publicación desactivada. El motivo quedó guardado en la cuenta del dueño.',
-          'exito',
-        );
+        this.toast.mostrar('Baja registrada. Se solicitó el aviso al anunciante.', 'exito');
       },
     );
   }

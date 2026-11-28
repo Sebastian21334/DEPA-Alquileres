@@ -60,7 +60,7 @@ export class PublicacionesService {
     const provincia = await this.ubicacionService.getProvinciaPorId(
       dto.idProvincia,
     );
-    const ciudad = await this.ubicacionService.getCiudadPorId(dto.idCiudad);
+    const ciudad = await this.ubicacionService.getCiudadDeProvincia(dto.idCiudad, provincia.id);
 
     // La entidad recibe objetos completos para mantener sus relaciones TypeORM consistentes.
     const nueva = this.publicacionesRepo.crear({
@@ -389,6 +389,10 @@ export class PublicacionesService {
     }
 
     // Los catálogos y la ubicación se validan contra la base antes de asignarlos.
+    const provincia = dto.idProvincia === undefined ? undefined : await this.ubicacionService.getProvinciaPorId(dto.idProvincia);
+    // Si cambia la provincia, la ciudad actual también tiene que pertenecer a la nueva.
+    const idCiudad = dto.idCiudad ?? (provincia ? publicacion.ciudad?.id : undefined);
+    const ciudad = idCiudad === undefined ? undefined : await this.ubicacionService.getCiudadDeProvincia(idCiudad, (provincia ?? publicacion.provincia)?.id);
     const cambios = {
       titulo: dto.titulo,
       descripcion: dto.descripcion,
@@ -413,14 +417,8 @@ export class PublicacionesService {
           : await this.catalogosService.getTipoPropiedadPorId(
               dto.idTipoPropiedad,
             ),
-      provincia:
-        dto.idProvincia === undefined
-          ? undefined
-          : await this.ubicacionService.getProvinciaPorId(dto.idProvincia),
-      ciudad:
-        dto.idCiudad === undefined
-          ? undefined
-          : await this.ubicacionService.getCiudadPorId(dto.idCiudad),
+      provincia,
+      ciudad,
     };
     const informados = Object.entries(cambios).filter(([, valor]) => valor !== undefined);
     const datos = Object.fromEntries(informados);
@@ -453,7 +451,7 @@ export class PublicacionesService {
     publicacion.activa = false;
     publicacion.motivo_baja_admin = razon;
     this.avisarAlAnunciante(publicacion, 'la baja', email => this.mailService.enviarBajaPublicacion(email, publicacion.titulo, razon));
-    return { publicacion, correoEnviado: null };
+    return { publicacion };
   }
 
   /** Levanta una baja administrativa; el controller restringe esta operación al rol Administrador. */

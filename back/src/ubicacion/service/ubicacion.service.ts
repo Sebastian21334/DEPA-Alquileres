@@ -10,7 +10,7 @@ import { UBICACION_REPOSITORY } from '../repository/ubicacion.repository.interfa
 import type { IUbicacionRepository } from '../repository/ubicacion.repository.interface';
 import { Provincia } from '../entity/provincia.entity';
 import { Ciudad } from '../entity/ciudad.entity';
-import { QueryFailedError } from 'typeorm';
+import { ValorEnUsoError } from '../../common/persistence/valor-en-uso.error';
 import {
   GEOCODIFICACION,
   type IGeocodificacion,
@@ -43,7 +43,7 @@ export class UbicacionService {
         await this.ubicacionRepo.eliminarProvincia(id, transaccion);
       });
     } catch (error) {
-      if (error instanceof QueryFailedError && (error.driverError as { code?: string }).code === '23503') throw new ConflictException('No se puede eliminar: la provincia está en uso');
+      if (error instanceof ValorEnUsoError) throw new ConflictException('No se puede eliminar: la provincia está en uso');
       throw error;
     }
   }
@@ -55,7 +55,7 @@ export class UbicacionService {
         await this.ubicacionRepo.eliminarCiudad(id, transaccion);
       });
     } catch (error) {
-      if (error instanceof QueryFailedError && (error.driverError as { code?: string }).code === '23503') throw new ConflictException('No se puede eliminar: la ciudad está en uso');
+      if (error instanceof ValorEnUsoError) throw new ConflictException('No se puede eliminar: la ciudad está en uso');
       throw error;
     }
   }
@@ -122,6 +122,13 @@ export class UbicacionService {
     const ciudad = await this.ubicacionRepo.buscarCiudadPorId(id);
     if (!ciudad)
       throw new NotFoundException(`La ciudad con ID ${id} no existe`);
+    return ciudad;
+  }
+
+  /** Busca una ciudad y exige que pertenezca a la provincia indicada. */
+  async getCiudadDeProvincia(idCiudad: number, idProvincia: number | undefined): Promise<Ciudad> {
+    const ciudad = await this.getCiudadPorId(idCiudad);
+    if (ciudad.provincia.id !== idProvincia) throw new BadRequestException('La ciudad no pertenece a la provincia elegida');
     return ciudad;
   }
 
