@@ -13,6 +13,7 @@ const { UbicacionService } = require('../dist/ubicacion/service/ubicacion.servic
 const { UbicacionRepository } = require('../dist/ubicacion/repository/ubicacion.repository');
 const { Provincia } = require('../dist/ubicacion/entity/provincia.entity');
 const { Ciudad } = require('../dist/ubicacion/entity/ciudad.entity');
+const { PublicacionesService } = require('../dist/publicaciones/service/publicaciones.service');
 const { JwtStrategy } = require('../dist/seguridad/strategy/jwt.strategy');
 const { SeguridadService } = require('../dist/seguridad/service/seguridad.service');
 
@@ -119,4 +120,34 @@ test('administración de ubicaciones por HTTP respeta permisos, validaciones y r
   assert.deepEqual(simultaneas.map(respuesta => respuesta.estado).sort(), [200, 409]);
   const altasSimultaneas = await Promise.all([1, 2].map(() => pedir('POST', '/ubicacion/ciudades', 1, { nombre: 'Ciudad concurrente', idProvincia: 1 })));
   assert.deepEqual(altasSimultaneas.map(respuesta => respuesta.estado).sort(), [201, 409]);
+});
+
+test('una publicación solo acepta una ciudad de su provincia, al crearla y al editarla', async t => {
+  const { db, source, cerrar } = await crearPostgresPruebas();
+  t.after(cerrar);
+  await db.exec("INSERT INTO provincia (id_provincia, nombre) VALUES (1, 'Norte'), (2, 'Sur'); INSERT INTO ciudad (id_ciudad, nombre, id_provincia) VALUES (1, 'Primera', 1), (2, 'Segunda', 2);");
+  const ubicaciones = new UbicacionService(new UbicacionRepository(source.getRepository(Provincia), source.getRepository(Ciudad)), {});
+  const publicacion = { id: 7, anunciante: { idUsuario: 5 }, provincia: { id: 1 }, ciudad: { id: 1 }, imagenes: [], eliminada: false };
+  let guardado;
+  const repo = {
+    buscarPorId: async () => publicacion,
+    actualizarSiNoEliminada: async (_id, datos) => { guardado = datos; return true; },
+    crear: datos => datos,
+    guardar: async datos => datos,
+  };
+  const catalogos = { getTipoMonedaPorId: async () => ({}), getModalidadPorId: async () => ({}), getTipoPropiedadPorId: async () => ({}), prepararModalidad: modalidad => modalidad };
+  const servicio = new PublicacionesService(repo, catalogos, ubicaciones, {}, { buscarCbuValidado: async () => true });
+  const crear = (idProvincia, idCiudad) => servicio.crear({ idUsuario: 5 }, { idProvincia, idCiudad });
+  const actualizar = dto => servicio.actualizar(7, { idUsuario: 5 }, dto);
+
+  await assert.rejects(crear(1, 2), { status: 400, message: 'La ciudad no pertenece a la provincia elegida' });
+  assert.equal((await crear(2, 2)).ciudad.id, 2);
+  for (const dto of [{ idCiudad: 2 }, { idProvincia: 2 }, { idProvincia: 2, idCiudad: 1 }]) {
+    await assert.rejects(actualizar(dto), { status: 400 });
+  }
+  assert.equal(guardado, undefined);
+  await actualizar({ idProvincia: 2, idCiudad: 2 });
+  assert.deepEqual([guardado.provincia.id, guardado.ciudad.id], [2, 2]);
+  await actualizar({ titulo: 'Sin cambiar la ubicación' });
+  assert.deepEqual(Object.keys(guardado), ['titulo']);
 });

@@ -106,12 +106,6 @@ export class ResenasService {
     );
   }
 
-  quitarDenuncia(idResena: number): Observable<ResenaAdministracion> {
-    return this.http.delete<ResenaAdministracion>(
-      `${this.api}/administracion/resenas/${idResena}/denuncia`,
-    );
-  }
-
   resolverDenuncia(idResena: number, aceptada: boolean, motivo: string): Observable<ResenaAdministracion> {
     return this.http.patch<ResenaAdministracion>(`${this.api}/administracion/resenas/${idResena}/denuncia/resolucion`, { aceptada, motivo });
   }

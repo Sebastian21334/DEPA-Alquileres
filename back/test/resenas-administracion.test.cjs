@@ -171,7 +171,7 @@ test('si el correo al autor falla, la reseña igual queda oculta', async () => {
   assert.equal(oculta.motivo_moderacion, 'Lenguaje ofensivo');
 });
 
-test('quitar denuncia registra el rechazo y conserva la visibilidad', async () => {
+test('rechazar una denuncia registra la resolución y conserva la visibilidad', async () => {
   let actual = resenaMock({
     denunciada: true,
     motivo_denuncia: 'Prueba',
@@ -194,8 +194,8 @@ test('quitar denuncia registra el rechazo y conserva la visibilidad', async () =
     },
   });
   const controller = new ResenasAdministracionController(admin);
-  const resultado = await controller.quitarDenuncia(10, { user: { id: 1 } });
-  assert.deepEqual(resolucion, { id: 10, idAdministrador: 1, aceptada: false, motivo: 'Denuncia desestimada por administración.' });
+  const resultado = await controller.resolverDenuncia(10, { aceptada: false, motivo: '  No corresponde  ' }, { user: { id: 1 } });
+  assert.deepEqual(resolucion, { id: 10, idAdministrador: 1, aceptada: false, motivo: 'No corresponde' });
   assert.equal(resultado.denunciada, false);
   assert.equal(resultado.motivo_denuncia, null);
   assert.equal(resultado.fecha_denuncia, null);

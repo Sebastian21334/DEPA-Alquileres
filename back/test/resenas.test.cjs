@@ -589,8 +589,8 @@ test('los endpoints públicos y privados conservan sus guards y roles', () => {
   assert.ok(guardias(ResenasController, 'denunciar').includes(JwtAuthGuard));
   assert.ok(guardias(ResenasAdministracionController, 'listar').includes(JwtAuthGuard));
   assert.ok(guardias(ResenasAdministracionController, 'listar').includes(RolesGuard));
-  assert.ok(guardias(ResenasAdministracionController, 'quitarDenuncia').includes(JwtAuthGuard));
-  assert.ok(guardias(ResenasAdministracionController, 'quitarDenuncia').includes(RolesGuard));
+  assert.ok(guardias(ResenasAdministracionController, 'historialDenuncias').includes(JwtAuthGuard));
+  assert.ok(guardias(ResenasAdministracionController, 'historialDenuncias').includes(RolesGuard));
   assert.deepEqual(
     Reflect.getMetadata('roles', ResenasAdministracionController.prototype.listar),
     ['Administrador'],
@@ -600,7 +600,7 @@ test('los endpoints públicos y privados conservan sus guards y roles', () => {
     ['Administrador'],
   );
   assert.deepEqual(
-    Reflect.getMetadata('roles', ResenasAdministracionController.prototype.quitarDenuncia),
+    Reflect.getMetadata('roles', ResenasAdministracionController.prototype.historialDenuncias),
     ['Administrador'],
   );
 });

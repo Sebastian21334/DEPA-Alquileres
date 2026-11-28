@@ -1,32 +1,73 @@
 <section class="panel management">
   <div class="panel__title">
-    <div>
-      <h2>Ubicaciones</h2>
-      <p>Consulta de provincias y ciudades cargadas por seed o migración.</p>
+    <div class="catalog-heading">
+      <span class="catalog-icon"><svg lucideMapPin [size]="23" aria-hidden="true"></svg></span>
+      <div><h2>Ubicaciones</h2><p>Agregá, editá y eliminá las provincias y ciudades de las publicaciones.</p></div>
     </div>
+    <span class="catalog-count">{{ provincias().length }} provincias</span>
   </div>
-  <div class="location-grid">
+  <div class="catalog-toolbar"><p>Las ubicaciones en uso se pueden editar, pero no eliminar.</p></div>
+  <div class="catalog-grid">
     <article class="catalog-card">
-      <h3>Provincias</h3>
-      <ul class="crud-list">
+      <header class="catalog-card__header"><div><h3>Provincias</h3><p>Elegí una para ver sus ciudades.</p></div><span class="catalog-count">{{ provincias().length }}</span></header>
+      <ul class="catalog-items" aria-label="Provincias">
         @for (item of provincias(); track item.id) {
           <li [class.selected]="provinciaElegida() === item.id">
-            <button class="location-name" type="button" (click)="elegirProvincia(item.id)">{{ item.nombre }}</button>
+            <button class="location-name" type="button" [attr.aria-pressed]="provinciaElegida() === item.id" (click)="elegirProvincia(item.id)">{{ item.nombre }}</button>
+            <div class="catalog-item__actions">
+              <button type="button" class="catalog-action" [attr.aria-label]="'Editar ' + item.nombre" [title]="'Editar ' + item.nombre" (click)="abrir('provincia', item)"><svg lucidePencil [size]="17" aria-hidden="true"></svg></button>
+              <button type="button" class="catalog-action catalog-action--danger" [attr.aria-label]="'Eliminar ' + item.nombre" [title]="'Eliminar ' + item.nombre" (click)="abrir('provincia', item, true)"><svg lucideTrash2 [size]="17" aria-hidden="true"></svg></button>
+            </div>
           </li>
         } @empty {
-          <li class="empty-row">Sin provincias</li>
+          <li class="catalog-empty">{{ cargando() ? 'Cargando provincias…' : 'Todavía no hay provincias.' }}</li>
         }
       </ul>
+      <button type="button" class="catalog-add" (click)="abrir('provincia')"><svg lucidePlus [size]="18" aria-hidden="true"></svg> Agregar provincia</button>
     </article>
     <article class="catalog-card">
-      <h3>Ciudades</h3>
-      <ul class="crud-list">
+      <header class="catalog-card__header"><div><h3>Ciudades</h3><p>{{ nombreProvincia() ? 'De ' + nombreProvincia() + '.' : 'Seleccioná una provincia.' }}</p></div><span class="catalog-count">{{ ciudades().length }}</span></header>
+      <ul class="catalog-items" aria-label="Ciudades">
         @for (item of ciudades(); track item.id) {
-          <li><span>{{ item.nombre }}</span></li>
+          <li>
+            <div class="catalog-item__text"><strong>{{ item.nombre }}</strong></div>
+            <div class="catalog-item__actions">
+              <button type="button" class="catalog-action" [attr.aria-label]="'Editar ' + item.nombre" [title]="'Editar ' + item.nombre" (click)="abrir('ciudad', item)"><svg lucidePencil [size]="17" aria-hidden="true"></svg></button>
+              <button type="button" class="catalog-action catalog-action--danger" [attr.aria-label]="'Eliminar ' + item.nombre" [title]="'Eliminar ' + item.nombre" (click)="abrir('ciudad', item, true)"><svg lucideTrash2 [size]="17" aria-hidden="true"></svg></button>
+            </div>
+          </li>
         } @empty {
-          <li class="empty-row">{{ provinciaElegida() ? 'Sin ciudades' : 'Seleccioná una provincia' }}</li>
+          <li class="catalog-empty">{{ provinciaElegida() === null ? 'Seleccioná una provincia.' : 'Todavía no hay ciudades.' }}</li>
         }
       </ul>
+      @if (provinciaElegida() !== null) {
+        <button type="button" class="catalog-add" (click)="abrir('ciudad')"><svg lucidePlus [size]="18" aria-hidden="true"></svg> Agregar ciudad<span class="sr-only"> a {{ nombreProvincia() }}</span></button>
+      }
     </article>
   </div>
 </section>
+
+<dialog #dialogo class="catalog-dialog" aria-labelledby="location-dialog-title" (cancel)="cerrar($event)">
+  @if (seleccion(); as seleccion) {
+    <form (ngSubmit)="confirmar()">
+      <header class="catalog-dialog__header">
+        <div>
+          <p>{{ seleccion.nivel === 'provincia' ? 'Provincias' : 'Ciudades de ' + nombreProvincia() }}</p>
+          <h2 id="location-dialog-title">{{ seleccion.eliminar ? 'Eliminar ' + seleccion.nivel : seleccion.item ? 'Editar ' + seleccion.nivel : (seleccion.nivel === 'provincia' ? 'Nueva provincia' : 'Nueva ciudad') }}</h2>
+        </div>
+        <button type="button" class="catalog-action" aria-label="Cerrar" (click)="cerrar()" [disabled]="guardando()"><svg lucideX [size]="20" aria-hidden="true"></svg></button>
+      </header>
+      @if (seleccion.eliminar) {
+        <p class="catalog-delete">Vas a eliminar <strong>{{ seleccion.item?.nombre }}</strong>.</p>
+        <p class="catalog-hint">{{ seleccion.nivel === 'provincia' ? 'Si tiene ciudades o publicaciones, se conservará y te avisaremos.' : 'Si tiene publicaciones, se conservará y te avisaremos.' }}</p>
+      } @else {
+        <label for="location-name">Nombre</label>
+        <input id="location-name" name="nombre" [(ngModel)]="nombre" maxlength="100" required autofocus [disabled]="guardando()" [placeholder]="seleccion.nivel === 'provincia' ? 'Nombre de la provincia' : 'Nombre de la ciudad'" />
+      }
+      @if (error()) { <p class="alert alert--error" role="alert">{{ error() }}</p> }
+      <footer class="catalog-dialog__actions"><button type="button" class="button button--ghost" (click)="cerrar()" [disabled]="guardando()">Cancelar</button>
+        <button type="submit" class="button" [class.button--danger]="seleccion.eliminar" [class.catalog-primary]="!seleccion.eliminar" [disabled]="guardando() || (!seleccion.eliminar && !nombre.trim())">{{ guardando() ? 'Procesando…' : seleccion.eliminar ? 'Eliminar ' + seleccion.nivel : 'Guardar cambios' }}</button>
+      </footer>
+    </form>
+  }
+</dialog>

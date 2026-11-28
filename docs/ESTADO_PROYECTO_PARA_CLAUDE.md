@@ -155,12 +155,11 @@ Respuesta de éxito:
     "id": 10,
     "activa": false,
     "motivo_baja_admin": "Razón de la desactivación"
-  },
-  "correoEnviado": true
+  }
 }
 ```
 
-La respuesta real de `publicacion` también incluye los demás datos y relaciones cargados. `correoEnviado: false` indica que la baja se guardó pero el envío falló; no significa que se haya revertido la operación.
+La respuesta real de `publicacion` también incluye los demás datos y relaciones cargados. El correo se envía en segundo plano: si falla, la baja queda guardada y la falla se registra en el log.
 
 Detalles que deben conservarse al continuar:
 
@@ -251,7 +250,7 @@ El usuario pidió informar al dueño “vía Gmail”. La implementación envía
 
 No se integró Gmail API, OAuth de Google ni SMTP de Gmail. No reemplazar el proveedor existente sin un pedido explícito. El remitente depende de la configuración de Azure del proyecto.
 
-El adaptador de correo verifica que el proveedor termine con estado `Succeeded` y contempla un reintento ante fallos. En la baja administrativa, el error se registra y se devuelve `correoEnviado: false` al panel.
+El adaptador de correo verifica que el proveedor termine con estado `Succeeded` y contempla un reintento ante fallos. En la baja administrativa, el correo se envía en segundo plano y la falla solo se registra en el log.
 
 ## 6. Configuración y ejecución
 

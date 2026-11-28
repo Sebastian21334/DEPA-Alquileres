@@ -22,6 +22,7 @@ export interface ICatalogosRepository {
   buscarNombre(clave: ClaveCatalogo, nombre: string, transaccion: EntityManager): Promise<ItemCatalogo | null>;
   guardarItem(clave: ClaveCatalogo, datos: Partial<ItemCatalogo>, transaccion: EntityManager): Promise<ItemCatalogo>;
   eliminarItem(clave: ClaveCatalogo, id: number, transaccion: EntityManager): Promise<void>;
+  modalidadEnUso(id: number, transaccion: EntityManager): Promise<boolean>;
   obtenerComision(transaccion?: EntityManager): Promise<number>;
   actualizarComision(porcentaje: number): Promise<number>;
   listarEstados(): Promise<Estado[]>;

@@ -98,10 +98,10 @@ Es la única operación que asigna un motivo de baja.
 | Persistencia | `activa = false` y `motivo_baja_admin = motivo` |
 | No modifica | `eliminada`, imágenes, reservas, fechas ni cuenta del anunciante |
 | Correo | Envía el aviso de baja al contacto del anunciante |
-| Respuesta | `{ publicacion, correoEnviado }` |
+| Respuesta | `{ publicacion }` |
 
-La baja queda aplicada aunque el correo falle. En ese caso el error se registra
-y `correoEnviado` queda en `false`.
+El correo se envía en segundo plano: la baja queda aplicada aunque el envío
+falle, y la falla se registra en el log.
 
 El anunciante no puede levantar la baja:
 

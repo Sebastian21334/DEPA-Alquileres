@@ -138,6 +138,19 @@ test('gestión administrativa por HTTP: permisos, CRUD, integridad y promoción 
   const peso = (await pedir('GET', '/catalogos/tipos-moneda')).cuerpo.find(item => item.nombre.includes('ARS'));
   assert.equal((await pedir('PUT', `/catalogos/tipos-moneda/${peso.id}`, 1, { nombre: 'Otra moneda (USD)' })).estado, 409);
 
+  // Si admite reservas por fecha se puede cambiar mientras la modalidad no tenga publicaciones.
+  const modalidad = (await pedir('POST', '/catalogos/modalidades', 1, { nombre: 'Por temporada', permite_reservas_por_fecha: true })).cuerpo;
+  const sinUso = await pedir('PUT', `/catalogos/modalidades/${modalidad.id}`, 1, { nombre: 'Por temporada', permite_reservas_por_fecha: false });
+  assert.equal(sinUso.cuerpo.admite_reservas_por_fecha, false);
+  await db.query("INSERT INTO publicacion (titulo,descripcion,fecha_publicacion,precio,direccion,cantidad_ambientes,superficie,id_modalidad) VALUES ('Aviso','Prueba',CURRENT_DATE,100,'Calle',1,10,$1)", [modalidad.id]);
+  const enUso = await pedir('PUT', `/catalogos/modalidades/${modalidad.id}`, 1, { nombre: 'Por temporada', permite_reservas_por_fecha: true });
+  assert.equal(enUso.estado, 409);
+  assert.match(enUso.cuerpo.message, /ya tiene publicaciones/);
+  assert.equal((await source.getRepository(Modalidad).findOneBy({ id: modalidad.id })).permite_reservas_por_fecha, false);
+  const renombrada = await pedir('PUT', `/catalogos/modalidades/${modalidad.id}`, 1, { nombre: 'Temporada alta', permite_reservas_por_fecha: false });
+  assert.equal(renombrada.estado, 200);
+  assert.equal(renombrada.cuerpo.admite_reservas_por_fecha, false);
+
   // Un error intermedio revierte la escritura y permite reintentar.
   const guardar = repositorio.guardarItem.bind(repositorio);
   repositorio.guardarItem = async (...args) => { await guardar(...args); throw new Error('Fallo simulado'); };

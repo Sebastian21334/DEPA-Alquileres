@@ -9,6 +9,7 @@ import { TipoMoneda } from '../entity/tipo-moneda.entity';
 import { Estado } from '../entity/estado.entity';
 import { CLAVES_CATALOGO, type ClaveCatalogo } from '../codigos-catalogo';
 import type { ItemCatalogo, ICatalogosRepository } from './catalogos.repository.interface';
+import { eliminarSiNoEstaEnUso } from '../../common/persistence/valor-en-uso.error';
 
 const ENTIDADES_CATALOGO: Record<ClaveCatalogo, EntityTarget<ItemCatalogo>> = {
   'tipos-anunciante': TipoAnunciante,
@@ -43,8 +44,15 @@ export class CatalogosRepository implements ICatalogosRepository {
     return repo.save(repo.create(datos));
   }
 
-  async eliminarItem(clave: ClaveCatalogo, id: number, transaccion: EntityManager): Promise<void> {
-    await transaccion.getRepository(ENTIDADES_CATALOGO[clave]).delete(id);
+  eliminarItem(clave: ClaveCatalogo, id: number, transaccion: EntityManager): Promise<void> {
+    return eliminarSiNoEstaEnUso(() => transaccion.getRepository(ENTIDADES_CATALOGO[clave]).delete(id));
+  }
+
+  async modalidadEnUso(id: number, transaccion: EntityManager): Promise<boolean> {
+    // Bloquea la fila: una publicación nueva con esta modalidad espera a que termine el cambio.
+    await transaccion.query('SELECT 1 FROM modalidad WHERE id_modalidad = $1 FOR UPDATE', [id]);
+    const filas: { en_uso: boolean }[] = await transaccion.query('SELECT EXISTS (SELECT 1 FROM publicacion WHERE id_modalidad = $1) AS en_uso', [id]);
+    return filas[0].en_uso;
   }
 
   async obtenerComision(transaccion?: EntityManager): Promise<number> {

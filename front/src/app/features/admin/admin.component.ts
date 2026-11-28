@@ -79,7 +79,7 @@ const SECTION_DESCRIPTIONS: Record<AdminSection, string> = {
   usuarios: 'Buscá cuentas, administrá sus accesos y otorgá permisos de administrador.',
   bloqueos: 'Consultá las cuentas bloqueadas, sus motivos y las apelaciones.',
   catalogos: 'Administrá las opciones de anunciantes, propiedades, modalidades y monedas.',
-  ubicaciones: 'Consultá las provincias y ciudades disponibles. Se cargan por seed o migración.',
+  ubicaciones: 'Administrá las provincias y ciudades que se eligen al publicar.',
   cotizaciones: 'Consultá y administrá las cotizaciones que usa el sistema para convertir importes.',
   comision: 'Configurá la comisión aplicable a nuevas reservas.',
 };

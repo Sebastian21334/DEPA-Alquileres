@@ -173,17 +173,6 @@ export class ResenasAdminComponent implements OnInit {
     );
   }
 
-  protected quitarDenuncia(resena: ResenaAdministracion): void {
-    this.ejecutar(
-      `${resena.id}-denuncia`,
-      this.service.quitarDenuncia(resena.id),
-      () => {
-        this.recargar();
-        this.toast.mostrar('Denuncia retirada. La reseña vuelve a quedar sin revisión.', 'exito');
-      },
-    );
-  }
-
   protected fechaResena(resena: ResenaAdministracion): string {
     return new Intl.DateTimeFormat('es-AR', {
       dateStyle: 'short',

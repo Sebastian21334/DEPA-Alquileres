@@ -110,7 +110,6 @@ ambas cachés.
 | `POST` | `/resenas/:id/denunciar` | JWT, usuario distinto del autor |
 | `GET` | `/administracion/resenas` | JWT + Administrador; `estado`, `q` por ID |
 | `PATCH` | `/administracion/resenas/:id/visibilidad` | JWT + Administrador |
-| `DELETE` | `/administracion/resenas/:id/denuncia` | JWT + Administrador |
 | `PATCH` | `/administracion/resenas/:id/denuncia/resolucion` | JWT + Administrador |
 | `GET` | `/administracion/resenas/denuncias/historial` | JWT + Administrador |
 

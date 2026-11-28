@@ -1,7 +1,6 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
   Param,
   ParseIntPipe,
@@ -57,12 +56,5 @@ export class ResenasAdministracionController {
     @Req() req: AuthenticatedRequest,
   ) {
     return this.resenasService.moderar(id, req.user.id, dto);
-  }
-
-  @Delete(':id/denuncia')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(ROL.ADMINISTRADOR)
-  quitarDenuncia(@Param('id', ParseIntPipe) id: number, @Req() req: AuthenticatedRequest) {
-    return this.resenasService.quitarDenuncia(id, req.user.id);
   }
 }
