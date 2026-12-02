@@ -33,10 +33,15 @@ export class ReservaNotificacionesService {
         // consulta internamente para enviarle avisos, sin volver a exponerlo en la API.
         if (destino === 'inquilino' && !usuario?.email)
           usuario = (await this.reservaRepository.buscarPorId(reserva.id))?.usuario;
-        const correos = destino === 'admin' ? await this.usuariosService.emailsAdministradores()
+        let correos = destino === 'admin' ? await this.usuariosService.emailsAdministradores()
           : usuario?.email && !usuario.fecha_baja && usuario.id !== excluirUsuario ? [usuario.email] : [];
+        // Si el anunciante también administra, recibe una sola copia para esta reserva.
+        const correoAnunciante = participantes.anunciante?.fecha_baja ? null : participantes.anunciante?.email;
+        if (destino === 'admin' && tema === 'liquidacion' && correoAnunciante)
+          correos = correos.filter(email => email.toLowerCase() !== correoAnunciante.toLowerCase());
+        const unicos = [...new Map(correos.map(email => [email.trim().toLowerCase(), email.trim()])).values()];
         const resultados = await Promise.allSettled(
-          [...new Set(correos)].map((email) => this.mailService.enviarAvisoReserva(email, reserva.id, asunto, mensaje, destino, tema)),
+          unicos.map((email) => this.mailService.enviarAvisoReserva(email, reserva.id, asunto, mensaje, destino, tema)),
         );
         const completo = resultados.every((resultado) => resultado.status === 'fulfilled');
         if (!completo)

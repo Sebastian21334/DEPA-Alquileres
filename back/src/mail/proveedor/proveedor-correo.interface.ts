@@ -4,6 +4,7 @@ export interface Correo {
   destinatario: string;
   asunto: string;
   html: string;
+  sinReintentos?: boolean;
 }
 
 /** Servicio externo que entrega los correos ya armados. */

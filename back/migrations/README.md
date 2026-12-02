@@ -294,6 +294,10 @@ Antes de iniciar esta versión del backend, ejecutar `npm run db:liquidaciones` 
 separado los avisos de disponibilidad enviados a Administración y al anunciante.
 Es reejecutable y conserva las liquidaciones existentes.
 
+Los avisos de disponibilidad se registran antes de intentar el envío y no se
+reintentan automáticamente. Si el proveedor falla o el proceso se interrumpe,
+consultar los registros y el panel de liquidaciones para revisar el caso.
+
 # Comprobante del reembolso por transferencia (T44 y T56)
 
 Antes de iniciar esta versión del backend, ejecutar `npm run db:comprobante-reembolso`

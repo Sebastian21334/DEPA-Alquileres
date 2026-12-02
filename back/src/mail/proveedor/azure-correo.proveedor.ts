@@ -45,7 +45,8 @@ export class AzureCorreoProveedor implements IProveedorCorreo {
 
     // Azure resuelve el poller aun cuando la operación termina en "Failed".
     // Validar el estado evita registrar silenciosamente como enviado un correo rechazado.
-    for (let intento = 1; intento <= 2; intento += 1) {
+    const maxIntentos = correo.sinReintentos ? 1 : 2;
+    for (let intento = 1; intento <= maxIntentos; intento += 1) {
       try {
         const poller = await this.client.beginSend(mensaje);
         const resultado = await poller.pollUntilDone();
@@ -61,7 +62,7 @@ export class AzureCorreoProveedor implements IProveedorCorreo {
         ultimoError = error;
       }
 
-      if (intento === 1) {
+      if (intento < maxIntentos) {
         // La dirección no se registra: los logs no guardan datos personales.
         this.logger.warn('Reintentando un correo después de un envío fallido');
       }

@@ -83,11 +83,22 @@ export class OperacionesLiquidacionService implements OnApplicationBootstrap, On
       const hoy = fechaArgentina(ahora);
       for (const id of pendientes) {
         try {
+          let destinos: { admin: boolean; anunciante: boolean } | undefined;
           await this.reservasService.conReservaBloqueada(id, async (reserva, transaccion) => {
-            await this.avisarSiDisponible(reserva, hoy, ahora, transaccion);
+            destinos = await this.reservarAvisosDisponibles(reserva, hoy, ahora, transaccion);
           });
+          if (destinos && (destinos.admin || destinos.anunciante)) {
+            const reserva = await this.reservasService.obtenerReserva(id);
+            const asunto = 'Liquidación disponible para pago manual';
+            await Promise.all([
+              destinos.admin && this.notificaciones.avisarCambio(reserva, ['admin'], asunto,
+                'Ya podés gestionar el pago manual de esta reserva y registrar la transferencia en el panel de Administración.', 'liquidacion'),
+              destinos.anunciante && this.notificaciones.avisarCambio(reserva, ['anunciante'], asunto,
+                'Tu liquidación está disponible para pago manual. Administración ya puede gestionar el pago y podés seguir su estado en DEPA.', 'liquidacion'),
+            ]);
+          }
         } catch {
-          this.logger.warn(`Quedaron pendientes los avisos de liquidación de la reserva ${id}.`);
+          this.logger.warn(`No se pudo procesar el aviso de liquidación de la reserva ${id}; revisar el registro antes de reenviarlo.`);
         }
       }
     } catch {
@@ -102,7 +113,7 @@ export class OperacionesLiquidacionService implements OnApplicationBootstrap, On
       (estado === this.catalogos.codigoEstado('LIQUIDACION_RESERVA', 'EN_REVISION') && this.reservasService.codigoBloqueado(reserva));
   }
 
-  private async avisarSiDisponible(reserva: Reserva, hoy: string, ahora: Date, transaccion: EntityManager): Promise<void> {
+  private async reservarAvisosDisponibles(reserva: Reserva, hoy: string, ahora: Date, transaccion: EntityManager): Promise<{ admin: boolean; anunciante: boolean } | undefined> {
     if (!this.notificaciones) return;
     const fecha = this.liquidaciones.fechaDisponiblePagoManual(reserva);
     // Avisa cuando hay algo para pagarle: también el resto de una devolución parcial o lo retenido de una cancelación.
@@ -115,14 +126,10 @@ export class OperacionesLiquidacionService implements OnApplicationBootstrap, On
     if (!idAnunciante || !await this.anunciantes.buscarCbuValidado(idAnunciante, transaccion) ||
         await this.reembolsosService.tieneDevolucionEnCurso(reserva.id, transaccion)) return;
 
-    const asunto = 'Liquidación disponible para pago manual';
-    const [admin, anunciante] = await Promise.all([
-      !liquidacion.aviso_pago_admin_en && this.notificaciones.avisarCambio(reserva, ['admin'], asunto,
-        'Ya podés gestionar el pago manual de esta reserva y registrar la transferencia en el panel de Administración.', 'liquidacion'),
-      !liquidacion.aviso_pago_anunciante_en && this.notificaciones.avisarCambio(reserva, ['anunciante'], asunto,
-        'Tu liquidación está disponible para pago manual. Administración ya puede gestionar el pago y podés seguir su estado en DEPA.', 'liquidacion'),
-    ]);
-    await this.liquidaciones.registrarAvisosPagoManual(liquidacion, { admin, anunciante }, ahora, transaccion);
+    // Se reserva antes de contactar al proveedor para que un fallo posterior no repita el envío.
+    const destinos = { admin: !liquidacion.aviso_pago_admin_en, anunciante: !liquidacion.aviso_pago_anunciante_en };
+    await this.liquidaciones.registrarAvisosPagoManual(liquidacion, destinos, ahora, transaccion);
+    return destinos;
   }
 
   async listarLiquidacionesAdministracion(): Promise<LiquidacionPendienteDto[]> {

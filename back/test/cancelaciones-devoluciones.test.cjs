@@ -2434,6 +2434,7 @@ test('la API integra pagos, firma del webhook, permisos, cancelación y devoluci
     return ajustes[clave];
   } };
   const correos = [];
+  const intentosLiquidacion = [];
   let fallaAvisoAnunciante = false;
   const modulo = await Test.createTestingModule({ imports: [
     ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true }),
@@ -2442,9 +2443,15 @@ test('la API integra pagos, firma del webhook, permisos, cancelación y devoluci
     .overrideProvider(DataSource).useValue(source)
     .overrideProvider(ConfigService).useValue(config)
     .overrideProvider(CLIENTE_CORREO).useValue({ beginSend: async (mensaje) => {
+      if (mensaje.content.subject.endsWith('Liquidación disponible para pago manual'))
+        intentosLiquidacion.push(mensaje.recipients.to[0].address);
       if (fallaAvisoAnunciante && mensaje.content.subject === 'Liquidación disponible para pago manual' &&
           mensaje.recipients.to[0].address === 'usuario2@example.invalid') {
         throw new Error('Fallo simulado para el anunciante');
+      }
+      if (fallaAvisoAnunciante && mensaje.content.subject === '[Administración] Liquidación disponible para pago manual' &&
+          mensaje.recipients.to[0].address === 'usuario4@example.invalid') {
+        throw new Error('Fallo simulado para un administrador');
       }
       correos.push(mensaje);
       return { pollUntilDone: async () => ({ status: 'Succeeded' }) };
@@ -2611,17 +2618,19 @@ test('la API integra pagos, firma del webhook, permisos, cancelación y devoluci
     assert.equal(lista.body.find(fila => fila.id === ingreso.id).estado_liquidacion, 'PENDIENTE_PAGO_PROPIETARIO');
     fallaAvisoAnunciante = true;
     await operacionesLiquidacion.avisarLiquidacionesDisponibles();
-    assert.deepEqual(correosDeLiquidacion().map(aviso => aviso.recipients.to[0].address).sort(), ['usuario3@example.invalid', 'usuario4@example.invalid']);
+    assert.deepEqual(correosDeLiquidacion().map(aviso => aviso.recipients.to[0].address).sort(), ['usuario3@example.invalid']);
+    assert.deepEqual(intentosLiquidacion.sort(), ['usuario2@example.invalid', 'usuario3@example.invalid', 'usuario4@example.invalid']);
     const repositorioLiquidaciones = source.getRepository(Liquidacion);
     const primerAviso = await repositorioLiquidaciones.findOneByOrFail({ reserva: { id: ingreso.id } });
     assert.ok(primerAviso.aviso_pago_admin_en);
-    assert.equal(primerAviso.aviso_pago_anunciante_en, null);
+    assert.ok(primerAviso.aviso_pago_anunciante_en);
     fallaAvisoAnunciante = false;
     await Promise.all([
       operacionesLiquidacion.avisarLiquidacionesDisponibles(), operacionesLiquidacion.avisarLiquidacionesDisponibles(),
     ]);
     await operacionesLiquidacion.avisarLiquidacionesDisponibles();
-    assert.deepEqual(correosDeLiquidacion().map(aviso => aviso.recipients.to[0].address).sort(), ['usuario2@example.invalid', 'usuario3@example.invalid', 'usuario4@example.invalid']);
+    assert.deepEqual(correosDeLiquidacion().map(aviso => aviso.recipients.to[0].address).sort(), ['usuario3@example.invalid']);
+    assert.deepEqual(intentosLiquidacion.sort(), ['usuario2@example.invalid', 'usuario3@example.invalid', 'usuario4@example.invalid']);
     await db.exec(migracion('20261121-avisos-liquidacion-disponible.sql'));
     const avisosEnviados = await repositorioLiquidaciones.findOneByOrFail({ reserva: { id: ingreso.id } });
     assert.deepEqual(avisosEnviados.aviso_pago_admin_en, primerAviso.aviso_pago_admin_en);

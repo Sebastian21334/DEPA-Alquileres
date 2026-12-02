@@ -328,6 +328,7 @@ export class MailService implements IMailService {
       `${admin ? this.plantillas.paraAdministracion() : ''}<p>${this.plantillas.escapar(mensaje)}</p><p>${this.plantillas.escapar(reserva)}</p>${this.botonA(ENLACES_AVISO[tema](idReserva)[panel])}`,
       mensaje,
       { titulo: asunto, icono: '✉' },
+      tema === 'liquidacion',
     );
   }
 
@@ -335,10 +336,11 @@ export class MailService implements IMailService {
     return this.plantillas.boton(texto, this.frontendUrl + ruta);
   }
 
-  private enviar(destinatario: string, asunto: string, html: string, preheader = 'Tenés una novedad en tu cuenta de DEPA.', encabezado = { titulo: asunto, icono: '✉' }): Promise<void> {
+  private enviar(destinatario: string, asunto: string, html: string, preheader = 'Tenés una novedad en tu cuenta de DEPA.', encabezado = { titulo: asunto, icono: '✉' }, sinReintentos = false): Promise<void> {
     return this.correos.enviar({
       destinatario,
       asunto,
+      sinReintentos,
       html: this.plantillas.plantilla(preheader, html, encabezado.titulo, this.frontendUrl, encabezado.icono),
     });
   }
