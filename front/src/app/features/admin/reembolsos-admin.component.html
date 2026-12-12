@@ -148,7 +148,7 @@
       } @else if (puedeSolicitarReembolso(item)) {
         <p class="refund-help">Al confirmar, se solicitará la devolución a Mercado Pago por el importe indicado.</p>
       } @else if (item.estado === 'PENDIENTE') {
-        <p class="refund-help">{{ item.referencia_interna?.startsWith('auto-can:') ? 'La devolución está en gestión automática.' : 'El pago original no tiene un identificador de Mercado Pago.' }}</p>
+        <p class="refund-help">{{ esAutomatico(item) ? 'La devolución está en gestión automática.' : 'El pago original no tiene un identificador de Mercado Pago.' }}</p>
       }
       @if (puedeHabilitarTransferencia(item)) {
         <p class="refund-help">Para devolver por transferencia, DEPA verifica en Mercado Pago que no haya una devolución pendiente o sin conciliar.</p>

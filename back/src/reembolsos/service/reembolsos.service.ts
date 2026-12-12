@@ -73,8 +73,13 @@ export class ReembolsosService {
   }
 
   esSimulado(reembolso: Reembolso): boolean {
-    return reembolso.referencia_interna?.startsWith('auto-can:') === true &&
+    return this.esAutomatico(reembolso) &&
       reembolso.referencia_externa === `SIMULADO:tarjeta:${reembolso.id}` && reembolso.id_externo == null;
+  }
+
+  private esAutomatico(reembolso: Pick<Reembolso, 'origen' | 'referencia_interna'>): boolean {
+    return (reembolso.origen === OrigenReembolso.CANCELACION && reembolso.referencia_interna?.startsWith('auto-can:') === true) ||
+      (reembolso.origen === OrigenReembolso.AJUSTE_ADMIN && reembolso.referencia_interna?.startsWith('liq:') === true);
   }
 
   async importeSimuladoPorPago(idPago: number): Promise<number> {
@@ -159,7 +164,7 @@ export class ReembolsosService {
       importe,
       moneda: pago.currency,
       estado: this.catalogos.codigoEstado('REEMBOLSO', 'PENDIENTE'),
-      transferencia_manual: datos.referenciaInterna?.startsWith('auto-can:') ? false : this.requiereTransferencia(pago),
+      transferencia_manual: this.esAutomatico({ origen: datos.origen, referencia_interna: datos.referenciaInterna ?? null }) ? false : this.requiereTransferencia(pago),
       motivo: datos.motivo.trim().slice(0, 500),
       referencia_interna: datos.referenciaInterna ?? null,
       referencia_externa: null,
@@ -357,7 +362,7 @@ export class ReembolsosService {
 
   async ejecutar(id: number, idActor: number): Promise<Reembolso> {
     const reembolso = await this.buscar(id);
-    if (reembolso.referencia_interna?.startsWith('auto-can:'))
+    if (this.esAutomatico(reembolso))
       throw new ConflictException('Esta devolución se procesa automáticamente');
     this.verificarOrigenOperable(reembolso.origen);
     if (!reembolso.pago.payment_id)
@@ -367,17 +372,22 @@ export class ReembolsosService {
     return this.procesarEnPasarela(reembolso, idActor, false);
   }
 
-  async listarCancelacionesAutomaticasPendientes(desdeId: number): Promise<Reembolso[]> {
-    return this.reembolsos.buscarCancelacionesAutomaticasPendientes(desdeId);
+  async listarReembolsosAutomaticosPendientes(desdeId: number): Promise<Reembolso[]> {
+    return this.reembolsos.buscarReembolsosAutomaticosPendientes(desdeId);
   }
 
-  async ejecutarCancelacionAutomatica(id: number): Promise<Reembolso> {
+  async ejecutarReembolsoAutomatico(id: number): Promise<Reembolso> {
     const reembolso = await this.buscar(id);
-    if (reembolso.origen !== OrigenReembolso.CANCELACION || !reembolso.referencia_interna?.startsWith('auto-can:'))
-      throw new ConflictException('El reembolso no corresponde a una cancelación automática');
+    if (!this.esAutomatico(reembolso))
+      throw new ConflictException('El reembolso no corresponde a un proceso automático');
     if (this.estaAprobado(reembolso) || reembolso.transferencia_manual) return reembolso;
+    if (reembolso.estado !== this.catalogos.codigoEstado('REEMBOLSO', 'PENDIENTE'))
+      throw new ConflictException('El reembolso ya tuvo un intento y requiere conciliación');
+    const registro = await this.reembolsos.buscarRegistro(id);
+    if (!registro || registro.primer_intento_en || registro.id_externo || registro.conciliar_en)
+      throw new ConflictException('El reembolso ya tuvo un intento y requiere conciliación');
     const paymentId = reembolso.pago.payment_id;
-    if (!paymentId) return this.derivarCancelacionARevision(id, 'El pago no tiene identificador de Mercado Pago');
+    if (!paymentId) return this.derivarARevision(id, 'El pago no tiene identificador de Mercado Pago');
     const pagoExterno = await this.pasarela.consultarPago(paymentId);
     if (String(pagoExterno.id) !== paymentId || pagoExterno.status !== 'approved')
       throw new ConflictException('No se pudo verificar un pago aprobado en Mercado Pago');
@@ -385,13 +395,13 @@ export class ReembolsosService {
       return this.procesarEnPasarela(reembolso, null, false);
     if (pagoExterno.payment_type_id === 'credit_card' || pagoExterno.payment_type_id === 'debit_card' || pagoExterno.payment_type_id === 'prepaid_card') {
       if (!this.simulacionTarjetaHabilitada())
-        return this.derivarCancelacionARevision(id, 'La simulación de tarjeta no está habilitada en este entorno');
+        return this.derivarARevision(id, 'La simulación de tarjeta no está habilitada en este entorno');
       return this.confirmar(id, { referencia: `SIMULADO:tarjeta:${id}`, idActor: null, idExterno: null });
     }
-    return this.derivarCancelacionARevision(id, 'El medio de pago requiere revisión');
+    return this.derivarARevision(id, 'El medio de pago requiere revisión');
   }
 
-  private async derivarCancelacionARevision(id: number, motivo: string): Promise<Reembolso> {
+  private async derivarARevision(id: number, motivo: string): Promise<Reembolso> {
     await this.reembolsos.actualizarEnTransaccion(id, reembolso => {
       if (reembolso.estado !== this.catalogos.codigoEstado('REEMBOLSO', 'PENDIENTE')) return;
       reembolso.transferencia_manual = true;
@@ -523,6 +533,8 @@ export class ReembolsosService {
       const reembolso = await repo.buscarRegistro(id, { bloquear: true, idsRelaciones: true });
       if (!reembolso) throw new NotFoundException('Reembolso no encontrado');
       this.verificarOrigenOperable(reembolso.origen);
+      if (datos.referencia.startsWith('SIMULADO:tarjeta:') && reembolso.primer_intento_en)
+        throw new ConflictException('El reembolso ya tuvo un intento y requiere conciliación');
       if (datos.transferencia && !reembolso.transferencia_manual)
         throw new ConflictException('El reembolso no está habilitado para transferencia');
       if (reembolso.estado === this.catalogos.codigoEstado('REEMBOLSO', 'APROBADO')) {

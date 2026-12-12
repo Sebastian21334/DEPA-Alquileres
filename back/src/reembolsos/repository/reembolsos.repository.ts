@@ -126,14 +126,16 @@ export class ReembolsosRepository implements IReembolsosRepository {
     });
   }
 
-  buscarCancelacionesAutomaticasPendientes(desdeId: number): Promise<Reembolso[]> {
+  buscarReembolsosAutomaticosPendientes(desdeId: number): Promise<Reembolso[]> {
     return this.repository.createQueryBuilder('reembolso')
       .select(['reembolso.id'])
       .where('reembolso.id > :desdeId', { desdeId })
       .andWhere('reembolso.estado = :estado', { estado: 'PENDIENTE' })
-      .andWhere('reembolso.origen = :origen', { origen: OrigenReembolso.CANCELACION })
       .andWhere('reembolso.transferencia_manual = false')
-      .andWhere('reembolso.referencia_interna LIKE :referencia', { referencia: 'auto-can:%' })
+      .andWhere('reembolso.primer_intento_en IS NULL AND reembolso.id_externo IS NULL AND reembolso.conciliar_en IS NULL')
+      .andWhere('((reembolso.origen = :cancelacion AND reembolso.referencia_interna LIKE :autoCan) OR (reembolso.origen = :ajuste AND reembolso.referencia_interna LIKE :liquidacion))', {
+        cancelacion: OrigenReembolso.CANCELACION, autoCan: 'auto-can:%', ajuste: OrigenReembolso.AJUSTE_ADMIN, liquidacion: 'liq:%',
+      })
       .orderBy('reembolso.id', 'ASC').limit(50).getMany();
   }
 

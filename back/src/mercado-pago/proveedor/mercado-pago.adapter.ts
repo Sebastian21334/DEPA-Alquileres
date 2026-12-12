@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   MercadoPagoConfig,
@@ -11,6 +11,8 @@ import type { DatosCheckout, FirmaWebhookPago, IMercadoPago, PagoExterno, Result
 
 @Injectable()
 export class MercadoPagoAdapter implements IMercadoPago {
+  private readonly logger = new Logger(MercadoPagoAdapter.name);
+
   constructor(private readonly config: ConfigService) {}
 
   async crearCheckout(datos: DatosCheckout): Promise<{ id: string; url: string }> {
@@ -73,17 +75,26 @@ export class MercadoPagoAdapter implements IMercadoPago {
   async reembolsar(paymentId: string, importe: number, idempotencyKey: string, total = false): Promise<ResultadoReembolsoExterno> {
     const reembolsos = new PaymentRefund(this.crearCliente());
     const solicitud = { payment_id: paymentId, requestOptions: { idempotencyKey } };
-    return total
-      ? reembolsos.total(solicitud)
-      : reembolsos.create({ ...solicitud, body: { amount: importe } });
+    try {
+      return await (total
+        ? reembolsos.total(solicitud)
+        : reembolsos.create({ ...solicitud, body: { amount: importe } }));
+    } catch (error: unknown) {
+      const status = this.estadoError(error);
+      this.logger.warn(`Falló la solicitud de reembolso a Mercado Pago${status === null ? '' : ` (HTTP ${status})`}; el resultado requiere conciliación.`);
+      throw error;
+    }
   }
 
-  consultarReembolso(paymentId: string, refundId: string): Promise<ResultadoReembolsoExterno> {
+  async consultarReembolso(paymentId: string, refundId: string): Promise<ResultadoReembolsoExterno> {
     const client = this.crearCliente();
-    return new PaymentRefund(client).get({
-      payment_id: paymentId,
-      refund_id: refundId,
-    });
+    try {
+      return await new PaymentRefund(client).get({ payment_id: paymentId, refund_id: refundId });
+    } catch (error: unknown) {
+      if (this.estadoError(error) === 404)
+        throw new NotFoundException('Mercado Pago no encontró esa devolución para el pago indicado');
+      throw error;
+    }
   }
 
   listarReembolsos(paymentId: string): Promise<ResultadoReembolsoExterno[]> {
@@ -108,6 +119,11 @@ export class MercadoPagoAdapter implements IMercadoPago {
   private crearCliente(): MercadoPagoConfig {
     const accessToken = this.config.getOrThrow<string>('MP_ACCESS_TOKEN').trim();
     return new MercadoPagoConfig({ accessToken, options: { timeout: 10_000 } });
+  }
+
+  private estadoError(error: unknown): number | null {
+    if (!error || typeof error !== 'object' || !('status' in error)) return null;
+    return typeof error.status === 'number' && Number.isInteger(error.status) && error.status >= 100 && error.status <= 599 ? error.status : null;
   }
 
   private fechaCorta(value: Date | string | null): string {

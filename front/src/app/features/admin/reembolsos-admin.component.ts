@@ -112,8 +112,13 @@ export class ReembolsosAdminComponent {
   }
 
   protected puedeSolicitarReembolso(reembolso: AdminReembolso): boolean {
-    return !reembolso.referencia_interna?.startsWith('auto-can:') &&
+    return !this.esAutomatico(reembolso) &&
       !reembolso.transferencia_manual && reembolso.estado === 'PENDIENTE' && !!reembolso.pago?.payment_id;
+  }
+
+  protected esAutomatico(reembolso: AdminReembolso): boolean {
+    return (reembolso.origen === 'CANCELACION' && reembolso.referencia_interna?.startsWith('auto-can:') === true) ||
+      (reembolso.origen === 'AJUSTE_ADMIN' && reembolso.referencia_interna?.startsWith('liq:') === true);
   }
 
   protected puedeConciliarReembolso(reembolso: AdminReembolso): boolean {

@@ -188,11 +188,11 @@ test('automática: tarjeta se simula sin llamar al proveedor de devolución', as
   const condiciones = await cancelaciones.consultarCondiciones(reserva.id, 2);
   const solicitud = await cancelaciones.solicitar(reserva.id, { motivo: 'Cambio de planes', aceptaTerminos: true, importeAceptado: condiciones.devolucion.importe, monedaAceptada: condiciones.devolucion.moneda }, 2);
   assert.equal(solicitud.estado, 'APROBADA');
-  const [reembolso] = await reembolsos.listarCancelacionesAutomaticasPendientes(0);
+  const [reembolso] = await reembolsos.listarReembolsosAutomaticosPendientes(0);
   pasarela.consultarPago = async () => ({ id: 'mp-1', status: 'approved', payment_type_id: 'credit_card' });
   pasarela.permiteSimulacionTarjeta = () => true;
   pasarela.reembolsar = async () => { throw new Error('No debe solicitarse devolución real'); };
-  const resultado = await reembolsos.ejecutarCancelacionAutomatica(reembolso.id);
+  const resultado = await reembolsos.ejecutarReembolsoAutomatico(reembolso.id);
   assert.equal(resultado.estado, 'APROBADO');
   assert.match(resultado.referencia_externa, /^SIMULADO:tarjeta:/);
   await operacionesReembolso.aplicarReembolsoConfirmado(reembolso.id);
@@ -210,9 +210,9 @@ test('automática: el resumen separa el pago original de una devolución parcial
   await source.getRepository(Pago).update(pago.id, { amount: 6 });
   await confirmarCancelacion(reserva, 1);
   assert.equal((await consultarPagoDelInquilino(reserva.id)).pago.devolucion, null);
-  const [reembolso] = await reembolsos.listarCancelacionesAutomaticasPendientes(0);
+  const [reembolso] = await reembolsos.listarReembolsosAutomaticosPendientes(0);
   pasarela.consultarPago = async () => ({ id: pago.payment_id, status: 'approved', payment_type_id: 'account_money' });
-  await reembolsos.ejecutarCancelacionAutomatica(reembolso.id);
+  await reembolsos.ejecutarReembolsoAutomatico(reembolso.id);
   const { pago: resumen } = await consultarPagoDelInquilino(reserva.id);
   assert.equal(resumen.amount, 6);
   assert.deepEqual(resumen.devolucion, { reembolsado: 3, simulado: 0, sinDevolver: 3 });
@@ -222,26 +222,26 @@ test('automática: no simula tarjeta cuando la simulación está deshabilitada',
   const { reserva } = await escenario();
   const condiciones = await cancelaciones.consultarCondiciones(reserva.id, 1);
   await cancelaciones.solicitar(reserva.id, { motivo: 'Cambio de planes', aceptaTerminos: true, importeAceptado: condiciones.devolucion.importe, monedaAceptada: condiciones.devolucion.moneda }, 1);
-  const [reembolso] = await reembolsos.listarCancelacionesAutomaticasPendientes(0);
+  const [reembolso] = await reembolsos.listarReembolsosAutomaticosPendientes(0);
   pasarela.consultarPago = async () => ({ id: 'mp-1', status: 'approved', payment_type_id: 'debit_card' });
   pasarela.permiteSimulacionTarjeta = () => false;
-  const resultado = await reembolsos.ejecutarCancelacionAutomatica(reembolso.id);
+  const resultado = await reembolsos.ejecutarReembolsoAutomatico(reembolso.id);
   assert.equal(resultado.estado, 'PENDIENTE');
   assert.equal(resultado.transferencia_manual, true);
-  assert.deepEqual(await reembolsos.listarCancelacionesAutomaticasPendientes(0), []);
+  assert.deepEqual(await reembolsos.listarReembolsosAutomaticosPendientes(0), []);
 });
 
 test('automática: dinero en cuenta solicita devolución real y aplica la cancelación', async () => {
   const { reserva } = await escenario();
   const condiciones = await cancelaciones.consultarCondiciones(reserva.id, 1);
   await cancelaciones.solicitar(reserva.id, { motivo: 'Cambio de planes', aceptaTerminos: true, importeAceptado: condiciones.devolucion.importe, monedaAceptada: condiciones.devolucion.moneda }, 1);
-  const [reembolso] = await reembolsos.listarCancelacionesAutomaticasPendientes(0);
+  const [reembolso] = await reembolsos.listarReembolsosAutomaticosPendientes(0);
   let llamadas = 0;
   pasarela.consultarPago = async () => ({ id: 'mp-1', status: 'approved', payment_type_id: 'account_money' });
   pasarela.reembolsar = async (_id, importe) => { llamadas++; return { id: 'refund-real', status: 'approved', amount: importe }; };
-  const resultado = await reembolsos.ejecutarCancelacionAutomatica(reembolso.id);
+  const resultado = await reembolsos.ejecutarReembolsoAutomatico(reembolso.id);
   assert.equal(resultado.estado, 'APROBADO');
-  await reembolsos.ejecutarCancelacionAutomatica(reembolso.id);
+  await reembolsos.ejecutarReembolsoAutomatico(reembolso.id);
   assert.equal(llamadas, 1);
   await operacionesReembolso.aplicarReembolsoConfirmado(reembolso.id);
   assert.equal((await source.getRepository(Reserva).findOneByOrFail({ id: reserva.id })).cancelada, true);
@@ -292,7 +292,7 @@ test('el anunciante puede identificar al huésped pero solo el titular y adminis
 test('el reembolso fallido pasa a transferencia solo cuando Mercado Pago permite descartar un reintegro duplicado', async () => {
   const { reserva, pago } = await escenario();
   await confirmarCancelacion(reserva, 1);
-  const [reembolso] = await reembolsos.listarCancelacionesAutomaticasPendientes(0);
+  const [reembolso] = await reembolsos.listarReembolsosAutomaticosPendientes(0);
   const repo = source.getRepository(Reembolso);
   await assert.rejects(reembolsos.habilitarTransferenciaFallida(reembolso.id), { status: 409 });
   await repo.update(reembolso.id, { estado: 'FALLIDO', primer_intento_en: new Date() });
@@ -309,7 +309,7 @@ test('el reembolso fallido pasa a transferencia solo cuando Mercado Pago permite
   let habilitada = await reembolsos.habilitarTransferenciaFallida(reembolso.id);
   assert.deepEqual([habilitada.estado, habilitada.transferencia_manual], ['PENDIENTE', true]);
   assert.equal((await reembolsos.habilitarTransferenciaFallida(reembolso.id)).id, habilitada.id);
-  assert.deepEqual(await reembolsos.listarCancelacionesAutomaticasPendientes(0), []);
+  assert.deepEqual(await reembolsos.listarReembolsosAutomaticosPendientes(0), []);
   const resultado = await operacionesReembolso.registrarTransferencia(reembolso.id, { referencia: 'Banco 123' }, comprobantePdf(), 3);
   assert.equal(resultado.reembolso.estado, 'APROBADO');
   assert.equal(resultado.reserva.cancelada, true);
@@ -958,6 +958,80 @@ function operacionesLiquidacion() {
 const filaLiquidacion = async (operaciones, idReserva) =>
   (await operaciones.listarLiquidacionesAdministracion()).find(fila => fila.id === idReserva);
 
+for (const medio of ['account_money', 'credit_card']) {
+  test(`la devolución derivada de liquidación procesa ${medio} automáticamente una sola vez`, async () => {
+    const { reserva, pago } = await escenario();
+    await source.getRepository(Pago).update(pago.id, { payment_method_id: medio === 'credit_card' ? 'master' : 'account_money' });
+    await operacionesLiquidacion().resolverLiquidacion(reserva.id, { estado: 'DEVUELTO_INQUILINO', observacion: 'Corresponde devolver el saldo' }, 3);
+    const [pendiente] = await reembolsos.listarPorReserva(reserva.id);
+    assert.equal(pendiente.referencia_interna, `liq:${reserva.id}`);
+    assert.equal(pendiente.estado, 'PENDIENTE');
+    await assert.rejects(operacionesReembolso.ejecutar(pendiente.id, 3), /automáticamente/);
+    pasarela.consultarPago = async id => ({ id, status: 'approved', payment_type_id: medio });
+    pasarela.permiteSimulacionTarjeta = () => true;
+    let movimientos = 0;
+    pasarela.reembolsar = async (id, importe) => { movimientos++; return { id: 'devolucion-real', payment_id: id, status: 'approved', amount: importe }; };
+    await operacionesReembolso.conciliar();
+    await operacionesReembolso.conciliar();
+    const resultado = await reembolsos.buscar(pendiente.id);
+    assert.equal(resultado.estado, 'APROBADO');
+    assert.ok(resultado.aplicado_en);
+    assert.equal(movimientos, medio === 'credit_card' ? 0 : 1);
+    assert.equal(reembolsos.esSimulado(resultado), medio === 'credit_card');
+    assert.equal(Number((await source.getRepository(Pago).findOneByOrFail({ id: pago.id })).amount_refunded), 100);
+    assert.deepEqual((await consultarPagoDelInquilino(reserva.id)).pago.devolucion,
+      medio === 'credit_card' ? { reembolsado: 0, simulado: 100, sinDevolver: 100 } : { reembolsado: 100, simulado: 0, sinDevolver: 0 });
+    assert.equal(await source.getRepository(Reembolso).count(), 1);
+  });
+}
+
+test('una devolución histórica con intento incierto no se convierte en simulación automática', async () => {
+  const { reserva } = await escenario();
+  await operacionesLiquidacion().resolverLiquidacion(reserva.id, { estado: 'DEVUELTO_INQUILINO', observacion: 'Corresponde devolver el saldo' }, 3);
+  const [reembolso] = await reembolsos.listarPorReserva(reserva.id);
+  await source.getRepository(Reembolso).update(reembolso.id, { estado: 'FALLIDO', primer_intento_en: new Date(), conciliar_en: null });
+  assert.deepEqual(await reembolsos.listarReembolsosAutomaticosPendientes(0), []);
+  await assert.rejects(reembolsos.ejecutarReembolsoAutomatico(reembolso.id), /requiere conciliación/);
+  assert.equal((await reembolsos.buscar(reembolso.id)).estado, 'FALLIDO');
+  await source.getRepository(Reembolso).update(reembolso.id, { estado: 'PENDIENTE' });
+  assert.deepEqual(await reembolsos.listarReembolsosAutomaticosPendientes(0), []);
+  await assert.rejects(reembolsos.ejecutarReembolsoAutomatico(reembolso.id), /requiere conciliación/);
+});
+
+test('una devolución de liquidación con tarjeta no se simula si la opción está deshabilitada', async () => {
+  const { reserva, pago } = await escenario();
+  await source.getRepository(Pago).update(pago.id, { payment_method_id: 'master' });
+  await operacionesLiquidacion().resolverLiquidacion(reserva.id, { estado: 'DEVUELTO_INQUILINO', observacion: 'Corresponde devolver el saldo' }, 3);
+  const [pendiente] = await reembolsos.listarPorReserva(reserva.id);
+  pasarela.consultarPago = async id => ({ id, status: 'approved', payment_type_id: 'credit_card' });
+  pasarela.permiteSimulacionTarjeta = () => false;
+  await operacionesReembolso.conciliar();
+  const resultado = await reembolsos.buscar(pendiente.id);
+  assert.equal(resultado.estado, 'PENDIENTE');
+  assert.equal(resultado.transferencia_manual, true);
+  assert.equal(Number((await source.getRepository(Pago).findOneByOrFail({ id: pago.id })).amount_refunded), 0);
+});
+
+test('dos solicitudes simultáneas de conciliación ejecutan un solo ciclo automático', async () => {
+  const { reserva, pago } = await escenario();
+  await operacionesLiquidacion().resolverLiquidacion(reserva.id, { estado: 'DEVUELTO_INQUILINO', observacion: 'Corresponde devolver el saldo' }, 3);
+  const [pendiente] = await reembolsos.listarPorReserva(reserva.id);
+  const inicio = Promise.withResolvers();
+  const continuar = Promise.withResolvers();
+  let consultas = 0, movimientos = 0;
+  pasarela.consultarPago = async id => { consultas++; inicio.resolve(); await continuar.promise; return { id, status: 'approved', payment_type_id: 'account_money' }; };
+  pasarela.reembolsar = async (id, importe) => { movimientos++; return { id: 'unico', payment_id: id, status: 'approved', amount: importe }; };
+  operacionesReembolso.iniciarConciliacion();
+  await inicio.promise;
+  operacionesReembolso.iniciarConciliacion();
+  continuar.resolve();
+  await operacionesReembolso.onModuleDestroy();
+  assert.equal(consultas, 1);
+  assert.equal(movimientos, 1);
+  assert.equal((await reembolsos.buscar(pendiente.id)).estado, 'APROBADO');
+  assert.equal(Number((await source.getRepository(Pago).findOneByOrFail({ id: pago.id })).amount_refunded), 100);
+});
+
 /** Reserva con el ingreso validado y una devolución parcial de 40 sobre 100 por reclamo, ya aprobada. */
 async function devolucionParcialPorReclamo(t) {
   t.mock.timers.enable({ apis: ['Date'], now: new Date('2099-01-22T15:00:00Z') });
@@ -1078,9 +1152,9 @@ test('en una cancelación con devolución parcial, lo que no se devolvió se le 
   assert.equal(await filaLiquidacion(operaciones, reserva.id), undefined);
   await assert.rejects(operaciones.registrarPagoAnunciante(reserva.id, {}, comprobantePdf(), 3), /revisión|pendiente|devolución/i);
   // La devolución de la cancelación se procesa sola: con dinero en cuenta la hace Mercado Pago.
-  const [reembolso] = await reembolsos.listarCancelacionesAutomaticasPendientes(0);
+  const [reembolso] = await reembolsos.listarReembolsosAutomaticosPendientes(0);
   pasarela.consultarPago = async () => ({ id: 'mp-1', status: 'approved', payment_type_id: 'account_money' });
-  assert.equal((await reembolsos.ejecutarCancelacionAutomatica(reembolso.id)).estado, 'APROBADO');
+  assert.equal((await reembolsos.ejecutarReembolsoAutomatico(reembolso.id)).estado, 'APROBADO');
   await operacionesReembolso.aplicarReembolsoConfirmado(reembolso.id);
   const devuelto = Number((await reembolsos.buscar(reembolso.id)).importe);
   assert.ok(devuelto > 0 && devuelto < 100, `devolución parcial: ${devuelto}`);
@@ -1641,7 +1715,7 @@ test('si falla el calendario al confirmar tarde una devolución aprobada antes d
   pasarela.reembolsar = async () => { movimientos += 1; return { id: 'devolucion-anunciante', status: 'approved', amount: 100 }; };
   disponibilidad.liberarReserva = async () => { throw new Error('Fallo de calendario'); };
   pasarela.consultarPago = async (id) => ({ id, status: 'approved', payment_type_id: 'account_money' });
-  await reembolsos.ejecutarCancelacionAutomatica(reembolso.id);
+  await reembolsos.ejecutarReembolsoAutomatico(reembolso.id);
   await assert.rejects(operacionesReembolso.aplicarReembolsoConfirmado(reembolso.id), /Fallo de calendario/);
   assert.equal((await reservas.obtenerReserva(reserva.id)).cancelada, false);
   assert.equal((await reembolsos.buscar(reembolso.id)).aplicado_en, null);
@@ -2974,6 +3048,20 @@ test('la API integra pagos, firma del webhook, permisos, cancelación y devoluci
     const casoManual = await escenario();
     const fallido = await casoManual.crearReembolso();
     await source.getRepository(Reembolso).update(fallido.id, { estado: 'FALLIDO' });
+    const { PaymentRefund } = require('mercadopago');
+    const consultaInexistente = t.mock.method(PaymentRefund.prototype, 'get', async () => {
+      throw Object.assign(new Error('Refund not found'), { status: 404 });
+    });
+    try {
+      const rutaConciliacion = `/reservas/reembolsos/${fallido.id}/conciliar`;
+      await request(http).patch(rutaConciliacion).send({ referencia: '123456' }).expect(401);
+      await request(http).patch(rutaConciliacion).set('Authorization', tenant).send({ referencia: '123456' }).expect(403);
+      const noEncontrada = await request(http).patch(rutaConciliacion).set('Authorization', admin).send({ referencia: '123456' }).expect(404);
+      assert.match(noEncontrada.body.message, /no encontró esa devolución/);
+      assert.equal((await source.getRepository(Reembolso).findOneByOrFail({ id: fallido.id })).estado, 'FALLIDO');
+    } finally {
+      consultaInexistente.mock.restore();
+    }
     t.mock.method(MercadoPagoAdapter.prototype, 'listarReembolsos', async () => []);
     const rutaManual = `/reservas/reembolsos/${fallido.id}/habilitar-transferencia`;
     await request(http).patch(rutaManual).expect(401);

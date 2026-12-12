@@ -45,7 +45,7 @@ export class OperacionesReembolsoService implements OnApplicationBootstrap, OnMo
     if (aplicada && this.notificaciones) {
       const notificaciones = this.notificaciones;
       const simulada = this.reembolsos.esSimulado(reembolso);
-      const asunto = simulada ? 'Cancelación con devolución simulada' : aplicada.cancelada ? 'Reserva cancelada y devolución registrada' : 'Devolución registrada';
+      const asunto = simulada ? 'Devolución simulada' : aplicada.cancelada ? 'Reserva cancelada y devolución registrada' : 'Devolución registrada';
       const mensaje = simulada ? 'La devolución con tarjeta fue simulada para pruebas; no se transfirió dinero.' : 'La devolución del pago quedó registrada. Consultá el estado de la reserva en DEPA.';
       ejecutarEnSegundoPlano(
         () => notificaciones.avisarCambio(aplicada, ['inquilino', 'anunciante'], asunto, mensaje, 'reserva'),
@@ -75,12 +75,12 @@ export class OperacionesReembolsoService implements OnApplicationBootstrap, OnMo
       await this.reembolsos.reconciliarPendientes();
       let desdeId = 0;
       for (;;) {
-        const automaticos = await this.reembolsos.listarCancelacionesAutomaticasPendientes(desdeId);
+        const automaticos = await this.reembolsos.listarReembolsosAutomaticosPendientes(desdeId);
         if (!automaticos.length) break;
         for (const { id } of automaticos) {
           desdeId = id;
           try {
-            const reembolso = await this.reembolsos.ejecutarCancelacionAutomatica(id);
+            const reembolso = await this.reembolsos.ejecutarReembolsoAutomatico(id);
             if (this.reembolsos.estaAprobado(reembolso)) await this.aplicarReembolsoConfirmado(id);
           } catch {
             this.logger.warn(`No se pudo procesar el reembolso automático ${id}; se revisará en la próxima conciliación`);
