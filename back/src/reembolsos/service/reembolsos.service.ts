@@ -79,7 +79,8 @@ export class ReembolsosService {
 
   private esAutomatico(reembolso: Pick<Reembolso, 'origen' | 'referencia_interna'>): boolean {
     return (reembolso.origen === OrigenReembolso.CANCELACION && reembolso.referencia_interna?.startsWith('auto-can:') === true) ||
-      (reembolso.origen === OrigenReembolso.AJUSTE_ADMIN && reembolso.referencia_interna?.startsWith('liq:') === true);
+      (reembolso.origen === OrigenReembolso.AJUSTE_ADMIN && reembolso.referencia_interna?.startsWith('liq:') === true) ||
+      (reembolso.origen === OrigenReembolso.RECLAMO && reembolso.referencia_interna?.startsWith('rec:') === true);
   }
 
   async importeSimuladoPorPago(idPago: number): Promise<number> {

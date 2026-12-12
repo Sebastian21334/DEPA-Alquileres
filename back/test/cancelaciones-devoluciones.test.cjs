@@ -334,6 +334,7 @@ test('reclama y completa solo los 20 faltantes de una devolución del 50 %, incl
   assert.equal(Number(complemento.importe), 20);
   assert.equal(complemento.tipo, 'PARCIAL');
   assert.equal((await reclamos.consultarFaltanteCancelacion(reserva.id, 1)).devolucion.importeReclamable, 0);
+  await conciliarDevoluciones('ticket');
   await operacionesReembolso.registrarTransferencia(complemento.id, { referencia: 'comprobante-complemento' }, comprobantePdf(), 3);
   assert.equal(Number((await source.getRepository(Pago).findOneByOrFail({ id: pago.id })).amount_refunded), 50);
   assert.equal((await reservas.obtenerReserva(reserva.id)).cancelada, true);
@@ -660,6 +661,7 @@ test('el pedido de reinicio se resuelve con una devolución parcial y el resto s
   await assert.rejects(servicio.resolver(pedido.id, { resolucion: 'DEVOLUCION_PARCIAL', importe: 40 }, 3), /Indicá el motivo/);
   const resuelto = await servicio.resolver(pedido.id, { resolucion: 'DEVOLUCION_PARCIAL', importe: 40, observacion: 'Entró un día tarde' }, 3);
   assert.deepEqual([resuelto.estado, resuelto.resolucion, Number(resuelto.importe_reembolso)], ['RESUELTO_INQUILINO', 'DEVOLUCION_PARCIAL', 40]);
+  await conciliarDevoluciones();
   // La devolución no confirma el ingreso: queda sin verificar y el resto espera la fecha habitual.
   const actual = await reservas.obtenerReserva(reserva.id);
   assert.deepEqual([actual.estado_liquidacion, actual.codigo_validado_en], ['DEVUELTO_PARCIAL_INQUILINO', null]);
@@ -1040,6 +1042,7 @@ async function devolucionParcialPorReclamo(t) {
   await source.getRepository(Liquidacion).save({ reserva, estado: 'PENDIENTE_PAGO_PROPIETARIO', moneda: 'ARS' });
   const reclamo = await reclamos.crear({ id_reserva: reserva.id, categoria: 'LIMPIEZA', descripcion: 'La casa estaba sucia' }, 1);
   await reclamos.resolver(reclamo.id, { resolucion: ResolucionReclamo.DEVOLUCION_PARCIAL, importe: 40, observacion: 'Faltó la limpieza' }, 3);
+  await conciliarDevoluciones();
   return reserva;
 }
 
@@ -1826,13 +1829,14 @@ test('una respuesta simulada con otro importe no confirma la devolución de la t
   assert.equal(Number((await source.getRepository(Pago).findOneByOrFail({ id: pago.id })).amount_refunded), 0);
 });
 
-test('el complemento del reclamo de una tarjeta devuelve solo el faltante por la API', async () => {
+test('el complemento del reclamo con dinero en cuenta devuelve solo el faltante por la API', async () => {
   const { reserva, pago } = await cancelacionConFaltante();
-  await source.getRepository(Pago).update(pago.id, { payment_method_id: 'visa' });
+  await source.getRepository(Pago).update(pago.id, { payment_method_id: 'account_money' });
   const reclamo = await reclamos.reclamarFaltanteCancelacion(reserva.id, { descripcion: descripcionFaltante }, 1);
   const importes = [];
   pasarela.reembolsar = async (_id, importe) => { importes.push(importe); return { id: 'complemento-tarjeta', status: 'approved', amount: importe }; };
   await reclamos.resolver(reclamo.id, { resolucion: 'DEVOLUCION_TOTAL' }, 3);
+  await conciliarDevoluciones();
   assert.deepEqual(importes, [20]);
   assert.equal(Number((await source.getRepository(Pago).findOneByOrFail({ id: pago.id })).amount_refunded), 50);
   assert.equal((await reclamos.consultarFaltanteCancelacion(reserva.id, 1)).devolucion.faltante, 0);
@@ -2128,6 +2132,7 @@ test('resolver un reclamo con devolución parcial conserva la estadía y registr
     resolucion: ResolucionReclamo.DEVOLUCION_PARCIAL, importe: 40,
   }, 3);
   assert.equal(resultado.estado, 'RESUELTO_INQUILINO');
+  await conciliarDevoluciones();
   assert.equal(Number((await source.getRepository(Pago).findOneByOrFail({ id: pago.id })).amount_refunded), 40);
   const actual = await reservas.obtenerReserva(reserva.id);
   assert.equal(actual.estado_pago, 'APROBADO');
@@ -2152,6 +2157,65 @@ function reclamosConAvisos() {
 async function reclamoAbierto(reserva) {
   return reclamos.crear({ id_reserva: reserva.id, categoria: 'OTRO', descripcion: 'Problema durante la estadía' }, 1);
 }
+
+for (const medio of ['account_money', 'credit_card']) {
+  test(`un reclamo con ${medio} usa el procesamiento automático sin duplicar el reembolso`, async () => {
+    const { reserva, pago } = await escenario('2026-01-01');
+    await source.getRepository(Pago).update(pago.id, { payment_method_id: medio === 'credit_card' ? 'master' : 'account_money' });
+    const reclamo = await reclamoAbierto(reserva);
+    let movimientos = 0;
+    pasarela.reembolsar = async (id, importe) => { movimientos++; return { id: 'devolucion-reclamo', payment_id: id, status: 'approved', amount: importe }; };
+    pasarela.permiteSimulacionTarjeta = () => true;
+    const resuelto = await reclamos.resolver(reclamo.id, { resolucion: 'DEVOLUCION_PARCIAL', importe: 40, observacion: 'Corresponde devolver una parte' }, 3);
+    assert.equal(resuelto.estado, 'RESUELTO_INQUILINO');
+    const [pendiente] = await reembolsos.listarPorReserva(reserva.id);
+    assert.equal(pendiente.estado, 'PENDIENTE');
+    assert.equal(movimientos, 0);
+    assert.equal(Number((await source.getRepository(Pago).findOneByOrFail({ id: pago.id })).amount_refunded), 0);
+    await assert.rejects(operacionesReembolso.ejecutar(pendiente.id, 3), /automáticamente/);
+    await conciliarDevoluciones(medio);
+    await conciliarDevoluciones(medio);
+    const resultado = await reembolsos.buscar(pendiente.id);
+    assert.equal(resultado.estado, 'APROBADO');
+    assert.ok(resultado.aplicado_en);
+    assert.equal(movimientos, medio === 'credit_card' ? 0 : 1);
+    assert.equal(reembolsos.esSimulado(resultado), medio === 'credit_card');
+    assert.equal(Number((await source.getRepository(Pago).findOneByOrFail({ id: pago.id })).amount_refunded), 40);
+    assert.equal((await reservas.obtenerReserva(reserva.id)).estado_liquidacion, 'DEVUELTO_PARCIAL_INQUILINO');
+    assert.equal(await source.getRepository(Reembolso).count(), 1);
+  });
+}
+
+test('un reclamo con un intento previo incierto no entra como devolución nueva', async () => {
+  const { reserva } = await escenario('2026-01-01');
+  const reclamo = await reclamoAbierto(reserva);
+  await reclamos.resolver(reclamo.id, { resolucion: 'DEVOLUCION_TOTAL', observacion: 'Corresponde devolver el importe' }, 3);
+  const [reembolso] = await reembolsos.listarPorReserva(reserva.id);
+  await source.getRepository(Reembolso).update(reembolso.id, { estado: 'FALLIDO', primer_intento_en: new Date(), conciliar_en: null });
+  assert.deepEqual(await reembolsos.listarReembolsosAutomaticosPendientes(0), []);
+  await assert.rejects(reembolsos.ejecutarReembolsoAutomatico(reembolso.id), /requiere conciliación/);
+  assert.equal((await reembolsos.buscar(reembolso.id)).estado, 'FALLIDO');
+});
+
+test('dos ciclos simultáneos no duplican la devolución de un reclamo', async () => {
+  const { reserva, pago } = await escenario('2026-01-01');
+  const reclamo = await reclamoAbierto(reserva);
+  await reclamos.resolver(reclamo.id, { resolucion: 'DEVOLUCION_TOTAL', observacion: 'Corresponde devolver el importe' }, 3);
+  const [reembolso] = await reembolsos.listarPorReserva(reserva.id);
+  const inicio = Promise.withResolvers();
+  const continuar = Promise.withResolvers();
+  let consultas = 0, movimientos = 0;
+  pasarela.consultarPago = async id => { consultas++; inicio.resolve(); await continuar.promise; return { id, status: 'approved', payment_type_id: 'account_money' }; };
+  pasarela.reembolsar = async (id, importe) => { movimientos++; return { id: 'reclamo-unico', payment_id: id, status: 'approved', amount: importe }; };
+  operacionesReembolso.iniciarConciliacion();
+  await inicio.promise;
+  operacionesReembolso.iniciarConciliacion();
+  continuar.resolve();
+  await operacionesReembolso.onModuleDestroy();
+  assert.deepEqual([consultas, movimientos], [1, 1]);
+  assert.equal((await reembolsos.buscar(reembolso.id)).estado, 'APROBADO');
+  assert.equal(Number((await source.getRepository(Pago).findOneByOrFail({ id: pago.id })).amount_refunded), 100);
+});
 
 async function reservaParaReclamo(datos = {}, liquidacion = null) {
   const reserva = await source.getRepository(Reserva).save({
@@ -2242,6 +2306,7 @@ test('la devolución total por transferencia deja el reclamo resuelto al decidir
 
   const decidido = await source.getRepository(Reclamo).findOneOrFail({ where: { id: reclamo.id }, relations: { administrador_resolucion: true } });
   // Otro administrador registra la transferencia.
+  await conciliarDevoluciones('ticket');
   await operacionesReembolso.registrarTransferencia(pendiente.id, { referencia: 'trf-inquilino' }, comprobantePdf(), 4);
   const conComprobante = await source.getRepository(Reembolso).findOneOrFail({
     where: { id: pendiente.id }, select: { id: true, comprobante_url: true, comprobante_nombre: true },
@@ -2263,6 +2328,7 @@ test('la devolución total por Mercado Pago devuelve todo lo pagado y resuelve e
   const reclamo = await reclamoAbierto(reserva);
   const resuelto = await reclamos.resolver(reclamo.id, { resolucion: ResolucionReclamo.DEVOLUCION_TOTAL, observacion: 'Corresponde devolver todo' }, 3);
   assert.deepEqual([resuelto.estado, resuelto.resolucion, Number(resuelto.importe_reembolso)], ['RESUELTO_INQUILINO', 'DEVOLUCION_TOTAL', 100]);
+  await conciliarDevoluciones();
   assert.equal(Number((await source.getRepository(Pago).findOneByOrFail({ id: pago.id })).amount_refunded), 100);
   assert.equal((await reservas.obtenerReserva(reserva.id)).estado_pago, 'REEMBOLSADO');
 });
@@ -2293,6 +2359,7 @@ test('si Mercado Pago falla, el reclamo queda resuelto y la devolución sigue en
   pasarela.reembolsar = async () => { throw new Error('Mercado Pago no responde'); };
   const resuelto = await reclamos.resolver(reclamo.id, { resolucion: ResolucionReclamo.DEVOLUCION_TOTAL, observacion: 'Corresponde devolver todo' }, 3);
   assert.deepEqual([resuelto.estado, Number(resuelto.importe_reembolso)], ['RESUELTO_INQUILINO', 100]);
+  await conciliarDevoluciones();
   const [fallido] = await reembolsos.listarPorReserva(reserva.id);
   assert.equal(fallido.estado, 'FALLIDO');
   await assert.rejects(
@@ -3018,6 +3085,11 @@ test('la API integra pagos, firma del webhook, permisos, cancelación y devoluci
     assert.equal(Number(decisionFaltante.body.importe_reembolso), 20);
     const complementoHttp = await reembolsos.buscarPorOrigen('RECLAMO', `rec:${creadoFaltante.body.id}`);
     assert.equal(Number(complementoHttp.importe), 20);
+    assert.equal(complementoHttp.estado, 'PENDIENTE');
+    const rutaEjecutarComplemento = `/reservas/reembolsos/${complementoHttp.id}/ejecutar`;
+    await request(http).patch(rutaEjecutarComplemento).set('Authorization', tenant).expect(403);
+    const automatico = await request(http).patch(rutaEjecutarComplemento).set('Authorization', admin).expect(409);
+    assert.match(automatico.body.message, /automáticamente/);
     assert.equal(await source.getRepository(Reembolso).count(), 2);
     for (const medio of ['visa', 'debvisa']) {
       await db.exec('TRUNCATE reserva RESTART IDENTITY CASCADE');

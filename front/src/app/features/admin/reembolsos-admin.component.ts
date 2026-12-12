@@ -118,7 +118,8 @@ export class ReembolsosAdminComponent {
 
   protected esAutomatico(reembolso: AdminReembolso): boolean {
     return (reembolso.origen === 'CANCELACION' && reembolso.referencia_interna?.startsWith('auto-can:') === true) ||
-      (reembolso.origen === 'AJUSTE_ADMIN' && reembolso.referencia_interna?.startsWith('liq:') === true);
+      (reembolso.origen === 'AJUSTE_ADMIN' && reembolso.referencia_interna?.startsWith('liq:') === true) ||
+      (reembolso.origen === 'RECLAMO' && reembolso.referencia_interna?.startsWith('rec:') === true);
   }
 
   protected puedeConciliarReembolso(reembolso: AdminReembolso): boolean {

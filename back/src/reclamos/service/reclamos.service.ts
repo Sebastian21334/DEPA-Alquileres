@@ -322,12 +322,8 @@ export class ReclamosService {
       this.avisarResolucion(resultado.reclamo, asunto, mensaje);
       return this.responder(resultado.reclamo);
     }
-    const aplicado = await this.ejecutarDevolucion(resultado.reembolso, idAdmin);
-    if (aplicado)
-      this.avisarResolucion(aplicado, 'Reclamo resuelto con devolución', 'La devolución quedó registrada y el reclamo se resolvió. Consultá el detalle en DEPA.');
-    else
-      this.avisarResolucion(resultado.reclamo, 'Reclamo resuelto con devolución', 'La administración resolvió el reclamo con devolución. La devolución está en gestión; consultá su estado en DEPA.');
-    return this.responder(aplicado ?? await this.buscarComoParticipante(id, idAdmin, true));
+    this.avisarResolucion(resultado.reclamo, 'Reclamo resuelto con devolución', 'La administración resolvió el reclamo con devolución. La devolución está en gestión; consultá su estado en DEPA.');
+    return this.responder(resultado.reclamo);
   }
 
   private avisarResolucion(reclamo: Reclamo, asunto: string, mensaje: string): void {
@@ -336,26 +332,6 @@ export class ReclamosService {
       () => this.notificaciones?.avisarCambio(reserva, ['inquilino', 'anunciante'], asunto, mensaje, 'reclamo'),
       `No se pudo avisar la resolución del reclamo ${id}`,
     );
-  }
-
-  /**
-   * Mueve la plata de una decisión ya registrada. Si no puede hacerlo ahora
-   * (transferencia manual o Mercado Pago no confirma), la devolución sigue en
-   * Reembolsos y su conciliación la aplica al reclamo cuando se aprueba.
-   */
-  private async ejecutarDevolucion(reembolso: Reembolso, idAdmin: number): Promise<Reclamo | null> {
-    if (reembolso.transferencia_manual && reembolso.estado === this.catalogos.codigoEstado('REEMBOLSO', 'PENDIENTE'))
-      return null;
-    try {
-      const ejecutado = await this.reembolsos.ejecutar(reembolso.id, idAdmin);
-      if (!this.reembolsos.estaAprobado(ejecutado)) return null;
-      return await this.reembolsos.aplicarConfirmado(ejecutado.id, (confirmado, transaccion) =>
-        this.aplicarResolucionReembolso(confirmado, transaccion),
-      );
-    } catch (error) {
-      this.logger.warn(`La devolución ${reembolso.id} quedó pendiente en Reembolsos: ${(error as Error).message}`);
-      return null;
-    }
   }
 
   /**

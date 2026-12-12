@@ -133,8 +133,8 @@ export class ReembolsosRepository implements IReembolsosRepository {
       .andWhere('reembolso.estado = :estado', { estado: 'PENDIENTE' })
       .andWhere('reembolso.transferencia_manual = false')
       .andWhere('reembolso.primer_intento_en IS NULL AND reembolso.id_externo IS NULL AND reembolso.conciliar_en IS NULL')
-      .andWhere('((reembolso.origen = :cancelacion AND reembolso.referencia_interna LIKE :autoCan) OR (reembolso.origen = :ajuste AND reembolso.referencia_interna LIKE :liquidacion))', {
-        cancelacion: OrigenReembolso.CANCELACION, autoCan: 'auto-can:%', ajuste: OrigenReembolso.AJUSTE_ADMIN, liquidacion: 'liq:%',
+      .andWhere('((reembolso.origen = :cancelacion AND reembolso.referencia_interna LIKE :autoCan) OR (reembolso.origen = :ajuste AND reembolso.referencia_interna LIKE :liquidacion) OR (reembolso.origen = :reclamo AND reembolso.referencia_interna LIKE :referenciaReclamo))', {
+        cancelacion: OrigenReembolso.CANCELACION, autoCan: 'auto-can:%', ajuste: OrigenReembolso.AJUSTE_ADMIN, liquidacion: 'liq:%', reclamo: OrigenReembolso.RECLAMO, referenciaReclamo: 'rec:%',
       })
       .orderBy('reembolso.id', 'ASC').limit(50).getMany();
   }
