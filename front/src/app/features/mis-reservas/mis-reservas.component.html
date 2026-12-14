@@ -85,11 +85,16 @@
             <details class="cancellation-terms">
               <summary>Términos y condiciones de cancelación</summary>
               <ul>
-                <li>Como inquilino podés solicitar la cancelación en cualquier momento antes de la fecha de ingreso, incluso el día anterior. Si faltan menos de {{ politica.diasDevolucionParcial }} días, no hay devolución. Desde la fecha de ingreso no se permite cancelar; podés abrir un reclamo. Se cuentan días calendario de Argentina.</li>
-                <li>Las devoluciones con dinero en cuenta se gestionan por Mercado Pago.</li>
-                <li>Si solicita el inquilino, se devuelve el {{ politica.porcentajeTotal }} % del importe pagado cuando faltan {{ politica.diasDevolucionTotal }} días o más al enviar la solicitud.</li>
-                <li>Si al solicitar faltan al menos {{ politica.diasDevolucionParcial }} días y menos de {{ politica.diasDevolucionTotal }}, se devuelve el {{ politica.porcentajeParcial }} %. Si faltan menos de {{ politica.diasDevolucionParcial }} días, corresponde el {{ politica.porcentajeFueraDePlazo }} %.</li>
-                <li>El anunciante puede solicitar la cancelación hasta el día anterior al ingreso, inclusive, con devolución del 100 % al inquilino.</li>
+                <li>Podés solicitar la cancelación hasta el día anterior al ingreso, inclusive. Los plazos se cuentan en días calendario de Argentina.</li>
+                <li>Cuando corresponde un reembolso, se procesa automáticamente a la misma cuenta que se usó para pagar la reserva.</li>
+                @if (cancelacionComoAnunciante()) {
+                  <li>Si cancelás como anunciante, el inquilino recibe el 100 % del importe pagado.</li>
+                } @else {
+                  <li>Si cancelás como inquilino con {{ politica.diasDevolucionTotal }} días o más de anticipación, recibís el {{ politica.porcentajeTotal }} % del importe pagado.</li>
+                  <li>Si faltan al menos {{ politica.diasDevolucionParcial }} días y menos de {{ politica.diasDevolucionTotal }}, recibís el {{ politica.porcentajeParcial }} %.</li>
+                  <li>Si faltan menos de {{ politica.diasDevolucionParcial }} días, te corresponde el {{ politica.porcentajeFueraDePlazo }} %.</li>
+                  <li>Desde la fecha de ingreso podés abrir un reclamo.</li>
+                }
               </ul>
             </details>
             @if (estadoCancelacion() === 'formulario') {
