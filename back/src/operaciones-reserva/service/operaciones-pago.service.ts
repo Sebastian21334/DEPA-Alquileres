@@ -23,7 +23,6 @@ import type { Pago } from '../../pagos/entity/pago.entity';
 @Injectable()
 export class OperacionesPagoService {
   private readonly logger = new Logger(OperacionesPagoService.name);
-
   constructor(private readonly presupuestos: PresupuestosService, private readonly pagos: PagosService, private readonly reservasService: ReservasService, private readonly reembolsosService: ReembolsosService, private readonly config: ConfigService, private readonly pasarela: MercadoPagoService, private readonly catalogos: CatalogosService, private readonly operacionesReembolso: OperacionesReembolsoService, private readonly notificaciones?: ReservaNotificacionesService) {}
 
   async crearCheckout(dto: CrearCheckoutDto, idUsuario: number) {

@@ -42,6 +42,7 @@ export class PresupuestosService {
     this.reservas.validarMonedaDeCobro();
     const { inicio, fin } = this.reservas.validarRangoReserva(dto);
     const publicacion = await this.publicaciones.buscarPorId(dto.id_publicacion);
+    
     this.publicaciones.validarNuevaReserva(publicacion, idUsuario, 'cotizacion');
 
     const dias = diasInclusivos(inicio, fin);
@@ -54,7 +55,7 @@ export class PresupuestosService {
       ))
     )
       throw new ConflictException('El rango de fechas no está disponible');
-    // Se avisa al cotizar, antes de pagar; crearPendiente lo vuelve a controlar dentro de la transacción.
+    // Se avisa al cotizar, antes de pagar; crearPendiente lo vuelve a controlar dentro de la transacción. 
     await this.reservas.validarLimiteCancelaciones(publicacion.id, idUsuario, dto.fecha_inicio, dto.fecha_fin);
     // La consulta externa termina antes de bloquear el calendario o crear una reserva.
     const cotizacion = tarifa.moneda === 'USD' ? await this.cotizaciones.obtenerVigente() : null;

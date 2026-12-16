@@ -6,8 +6,8 @@
         <h1>Todo lo que necesitás para convertirte en anunciante</h1>
         <p>
           Si sos propietario particular o representás una inmobiliaria, podés publicar y administrar
-          propiedades desde un solo lugar. Para cuidar a la comunidad, verificamos tu identidad antes
-          de habilitar la primera publicación.
+          propiedades desde un solo lugar. Para empezar a publicar, necesitás tener la identidad y
+          el CBU aprobados.
         </p>
         <div class="owner-actions">
           @if (auth.isAuthenticated) {
@@ -23,7 +23,7 @@
             </a>
           }
         </div>
-        <p class="owner-hero__note"><svg lucideShieldCheck [size]="17"></svg> Tu documentación solo se utiliza para revisar tu identidad.</p>
+        <p class="owner-hero__note"><svg lucideShieldCheck [size]="17"></svg> Tu documentación se revisa de forma privada.</p>
       </div>
 
       <aside class="summary-card" aria-label="Resumen del proceso">
@@ -32,9 +32,9 @@
         <strong>Prepará tus datos y documentos</strong>
         <ul>
           <li><svg lucideCheck [size]="16"></svg> CUIT o CUIL y teléfono de contacto</li>
-          <li><svg lucideCheck [size]="16"></svg> DNI de frente y dorso</li>
-          <li><svg lucideCheck [size]="16"></svg> Foto o video de tu rostro</li>
-          <li><svg lucideCheck [size]="16"></svg> Revisión manual del equipo</li>
+          <li><svg lucideCheck [size]="16"></svg> CBU de 22 dígitos a tu nombre</li>
+          <li><svg lucideCheck [size]="16"></svg> DNI para fotografiar el frente y el dorso</li>
+          <li><svg lucideCheck [size]="16"></svg> Dispositivo con cámara para la prueba de vida</li>
         </ul>
       </aside>
     </div>
@@ -51,28 +51,28 @@
       <article class="requirement-card" appReveal="zoom" [revealDelay]="0">
         <span class="requirement-card__icon requirement-card__icon--blue"><svg lucideUserRoundCheck [size]="25"></svg></span>
         <h3>Una cuenta verificada</h3>
-        <p>Nombre, apellido, email único, teléfono y una contraseña segura. Primero deberás confirmar tu correo.</p>
+        <p>Creá tu cuenta y confirmá tu correo electrónico antes de iniciar la solicitud.</p>
       </article>
       <article class="requirement-card" appReveal="zoom" [revealDelay]="90">
         <span class="requirement-card__icon requirement-card__icon--red"><svg lucideBuilding2 [size]="25"></svg></span>
         <h3>Datos del anunciante</h3>
-        <p>Elegí si sos propietario o inmobiliaria e ingresá tu CUIT/CUIL y un número de contacto.</p>
+        <p>Elegí si sos particular o inmobiliaria. Ingresá el CUIT o CUIL que corresponda, un teléfono de contacto y un CBU de 22 dígitos a tu nombre.</p>
       </article>
       <article class="requirement-card" appReveal="zoom" [revealDelay]="180">
         <span class="requirement-card__icon requirement-card__icon--yellow"><svg lucideIdCard [size]="25"></svg></span>
         <h3>Documento de identidad</h3>
-        <p>Dos imágenes nítidas de tu DNI: una del frente y otra del dorso, en formato JPG, PNG o WEBP.</p>
+        <p>Tené tu DNI a mano. Durante el trámite vas a fotografiar el frente y el dorso con la cámara.</p>
       </article>
       <article class="requirement-card" appReveal="zoom" [revealDelay]="270">
         <span class="requirement-card__icon requirement-card__icon--blue"><svg lucideCamera [size]="25"></svg></span>
-        <h3>Prueba facial</h3>
-        <p>Una foto de tu rostro o un video breve para validar que la documentación te pertenece.</p>
+        <h3>Prueba de vida</h3>
+        <p>Seguí los movimientos que te indica la pantalla. Al final, la cámara toma automáticamente una foto de frente.</p>
       </article>
     </div>
 
     <div class="file-note">
       <svg lucideFileText [size]="22"></svg>
-      <p><strong>Formatos admitidos:</strong> imágenes de hasta 5 MB; para la prueba facial también podés subir video MP4, WEBM o MOV de hasta 20 MB.</p>
+      <p><strong>Si representás a una inmobiliaria</strong>, el corredor responsable completa la verificación e informa los datos de la empresa. Adjuntá las constancias de matrícula y de CUIT en PDF, JPG o PNG, de hasta 5 MB cada una.</p>
     </div>
   </section>
 
@@ -80,15 +80,15 @@
     <div class="owner-wrap">
       <div class="section-heading section-heading--light">
         <span>Simple y transparente</span>
-        <h2>Cómo funciona el registro</h2>
+        <h2>Cómo funciona la solicitud</h2>
       </div>
 
       <ol class="process-list" appReveal>
         <li><span>1</span><div><strong>Creá tu cuenta</strong><p>Completá tus datos personales y verificá tu email.</p></div></li>
-        <li><span>2</span><div><strong>Elegí tu perfil</strong><p>Indicá si sos propietario particular o inmobiliaria.</p></div></li>
-        <li><span>3</span><div><strong>Subí la documentación</strong><p>Cargá CUIT/CUIL, contacto, DNI y prueba facial.</p></div></li>
-        <li><span>4</span><div><strong>Esperá la revisión</strong><p>Un administrador revisará la información y te notificaremos por email.</p></div></li>
-        <li><span>5</span><div><strong>Empezá a publicar</strong><p>Una vez aprobado, podrás crear y administrar tus propiedades.</p></div></li>
+        <li><span>2</span><div><strong>Completá tus datos</strong><p>Elegí el tipo de anunciante, ingresá tus datos y tu CBU, y aceptá los términos.</p></div></li>
+        <li><span>3</span><div><strong>Verificá tu identidad</strong><p>Fotografiá las dos caras del DNI y completá la prueba de vida con la cámara.</p></div></li>
+        <li><span>4</span><div><strong>Esperá la revisión</strong><p>La Administración revisa tu identidad y tu CBU por separado. Podés seguir el estado desde tu perfil.</p></div></li>
+        <li><span>5</span><div><strong>Empezá a publicar</strong><p>Con la identidad y el CBU aprobados, vas a poder crear publicaciones.</p></div></li>
       </ol>
     </div>
   </section>
@@ -111,8 +111,8 @@
     <div class="review-notice">
       <span><svg lucideClock3 [size]="24"></svg></span>
       <div>
-        <h3>La aprobación es necesaria antes de publicar</h3>
-        <p>Podés registrarte y enviar la solicitud, pero la función de publicar se habilita después de la revisión manual. Si la documentación es rechazada, vas a recibir el motivo y podrás volver a cargarla.</p>
+        <h3>Si tenés que corregir la documentación</h3>
+        <p>Si la verificación de identidad se rechaza, vas a encontrar el motivo en tu solicitud y podrás volver a completar la captura.</p>
       </div>
     </div>
 
